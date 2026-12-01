@@ -28,13 +28,33 @@ namespace DiscordHolder
         /// </summary>
         private readonly Dictionary<ulong, ulong> channelOf = [];
         /// <summary>
-        /// Connects and serves players until Ctrl+C, then stops every session.
+        /// Connects and serves players until Ctrl+C, then stops every session. It also ends if Discord refuses the bot outright.
         /// </summary>
-        public async Task RunAsync()
+        /// <returns>False if it ended because Discord refused the bot</returns>
+        /// <exception cref="ArgumentException">If the token isn't the shape of a bot's token</exception>
+        public async Task<bool> RunAsync()
         {
+            //Discord.Net only logs a token it can tell is wrong and then tries to connect with it for ever, so it is checked here first
+            TokenUtils.ValidateToken(TokenType.Bot, token);
+            TaskCompletionSource closing = new();
+            bool refused = false;
             client.Log += message =>
             {
-                Console.WriteLine(message.ToString());
+                //Two refusals that trying again can't mend. Left alone, Discord.Net would reconnect every second and fill the console
+                string? refusal = message.Exception switch
+                {
+                    Discord.Net.HttpException { HttpCode: System.Net.HttpStatusCode.Unauthorized } =>
+                        "Discord refused the token. It may be mistyped, or have been reset in the developer portal since.",
+                    Discord.Net.WebSocketClosedException { CloseCode: 4014 } =>
+                        "Discord refused the connection because the Message Content Intent is off. Switch it on under Bot in the developer portal.",
+                    _ => null,
+                };
+                Console.WriteLine(refusal ?? message.ToString());
+                if (refusal is not null)
+                {
+                    refused = true;
+                    closing.TrySetResult();
+                }
                 return Task.CompletedTask;
             };
             client.Ready += RegisterCommandsAsync;
@@ -45,7 +65,6 @@ namespace DiscordHolder
                 return Task.CompletedTask;
             };
             client.MessageReceived += OnMessageAsync;
-            TaskCompletionSource closing = new();
             Console.CancelKeyPress += (_, e) =>
             {
                 e.Cancel = true;
@@ -68,6 +87,7 @@ namespace DiscordHolder
             await Task.WhenAny(Task.WhenAll(running.Select(session => session.Completion)), Task.Delay(3000));
             await Task.Delay(500);
             await client.StopAsync();
+            return !refused;
         }
         private async Task RegisterCommandsAsync()
         {

@@ -38,19 +38,37 @@ This runs one session in the terminal and prints each message as the bot would p
 
 1. Go to https://discord.com/developers/applications and make a New Application.
 2. Under **Bot**, switch on **Message Content Intent**. Without it the bot can't read what players type in a server, and Discord refuses the connection.
-3. Under **Bot**, press Reset Token and copy the token. It is the bot's password: anyone who has it can act as the bot, so it goes in an environment variable and never in a file here.
+3. Under **Bot**, press Reset Token and copy the token. It is the bot's password: anyone who has it can act as the bot, so it only ever goes in a token file, which git ignores.
 4. Under **OAuth2 > URL Generator**, tick the scopes `bot` and `applications.commands`, and the bot permissions View Channels, Send Messages, Create Public Threads and Send Messages in Threads. Open the URL it makes and add the bot to your server.
 
 ### 4. Run it
 
-In PowerShell, for this window only:
+Make a file called `holder.env` next to `holder.json`, with one line:
 
 ```
-$env:DISCORD_BOT_TOKEN = "the token"
+DISCORD_BOT_TOKEN=the token
+```
+
+Git ignores every `.env` file here, so the token can't be committed. Then:
+
+```
 dotnet run --project DiscordHolder -c Release
 ```
 
 Ctrl+C stops it, and every session with it. `/play` can take a few minutes to show up in Discord the first time.
+
+With no token file, the token is read from the environment variable `DISCORD_BOT_TOKEN`. The file comes first, because it belongs to one bot and the variable would be the same for every bot started on the machine.
+
+### Two bots at once
+
+Each bot is its own application in Discord, with its own token, and its own settings file here. The token file has the settings file's name:
+
+| settings | token |
+| --- | --- |
+| `holder.json` | `holder.env` |
+| `other.json` | `other.env` |
+
+Start each in its own terminal: `dotnet run --project DiscordHolder -c Release` for the first, and `dotnet run --project DiscordHolder -c Release -- other.json` for the second. They can run the same program or different ones, and each counts its own `maxSessions`.
 
 ## holder.json
 
