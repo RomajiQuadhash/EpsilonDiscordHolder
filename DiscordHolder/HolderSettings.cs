@@ -38,6 +38,11 @@ namespace DiscordHolder
         /// </summary>
         public string PlayDescription { get; set; } = "Start the program in a thread of your own";
         /// <summary>
+        /// The name of the only channel in a server where /play works, without the #, so fights stay in one place. A thread counts as the channel it is in.
+        /// Empty for anywhere. Direct messages to the bot are never limited by it.
+        /// </summary>
+        public string Channel { get; set; } = "";
+        /// <summary>
         /// Posted at the start of each session, before the program's own output. For what a player needs to know that the program doesn't say.
         /// </summary>
         public string Intro { get; set; } = "";

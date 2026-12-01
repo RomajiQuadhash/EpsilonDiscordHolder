@@ -79,6 +79,7 @@ Start each in its own terminal: `dotnet run --project DiscordHolder -c Release` 
 | `workingDirectory` | Where it is started. Left out, it is the program's own folder. |
 | `maxSessions` | How many can run at once. |
 | `idleMinutes` | How long a session can go untouched before it is stopped. |
+| `channel` | The name of the only channel in a server where `/play` works, without the `#`. Each fight is a thread in it, and `/play` in one of those threads counts as being in the channel. Empty for anywhere. Direct messages to the bot are never limited. |
 | `playDescription` | What `/play` says it does in Discord's list of commands. |
 | `intro` | Posted at the start of each session, for what a player needs to know that the program doesn't say. |
 

@@ -41,7 +41,9 @@ namespace DiscordHolder
             client.Log += message =>
             {
                 //Two refusals that trying again can't mend. Left alone, Discord.Net would reconnect every second and fill the console
-                string? refusal = message.Exception switch
+                //A close from Discord's side comes wrapped in the socket's own exception
+                Exception? cause = message.Exception is System.Net.WebSockets.WebSocketException { InnerException: Exception inner } ? inner : message.Exception;
+                string? refusal = cause switch
                 {
                     Discord.Net.HttpException { HttpCode: System.Net.HttpStatusCode.Unauthorized } =>
                         "Discord refused the token. It may be mistyped, or have been reset in the developer portal since.",
@@ -131,6 +133,18 @@ namespace DiscordHolder
         /// <returns>What to tell them</returns>
         private async Task<string> PlayAsync(SocketSlashCommand command)
         {
+            string wanted = settings.Channel.TrimStart('#');
+            if (wanted.Length > 0 && command.Channel is SocketGuildChannel place)
+            {
+                SocketGuildChannel asked = place is SocketThreadChannel inThread ? inThread.ParentChannel : place;
+                if (!asked.Name.Equals(wanted, StringComparison.OrdinalIgnoreCase))
+                {
+                    //As a link when the server has such a channel, so it is one click away
+                    SocketTextChannel? there = place.Guild.TextChannels.FirstOrDefault(channel =>
+                        channel is not SocketThreadChannel && channel.Name.Equals(wanted, StringComparison.OrdinalIgnoreCase));
+                    return $"/{PlayCommand} only works in {(there is null ? $"a channel called #{wanted}, and this server has none" : $"<#{there.Id}>")}.";
+                }
+            }
             lock (sessions)
             {
                 if (!channelOf.ContainsKey(command.User.Id) && sessions.Count >= settings.MaxSessions)

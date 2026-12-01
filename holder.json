@@ -8,6 +8,8 @@
   "maxSessions": 8,
   // A session nobody has typed in for this long is stopped.
   "idleMinutes": 30,
+  // The only channel in a server where /play works, by name. Each fight is a thread in it. "" for anywhere.
+  "channel": "game",
   "playDescription": "Play a fight in the Epsilon combat sandbox",
   "intro": "Type a number to pick. Where it says to press Enter, send any message (Discord won't send an empty one). Only your messages here reach the fight, so others can watch and talk. `/stop` ends it.",
 }
