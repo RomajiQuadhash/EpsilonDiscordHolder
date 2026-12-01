@@ -1,0 +1,13 @@
+{
+  // The program each session runs. Relative paths are from this file's folder.
+  // "machine" is where the README has TestMachine published to. It is not in git.
+  "command": "machine/TestMachine.exe",
+  // Given to the program as they are. Players can't change them. With none, TestMachine shows its menu.
+  "arguments": [],
+  // Each session is a process on this machine, so this many at most.
+  "maxSessions": 8,
+  // A session nobody has typed in for this long is stopped.
+  "idleMinutes": 30,
+  "playDescription": "Play a fight in the Epsilon combat sandbox",
+  "intro": "Type a number to pick. Where it says to press Enter, send any message (Discord won't send an empty one). Only your messages here reach the fight, so others can watch and talk. `/stop` ends it.",
+}

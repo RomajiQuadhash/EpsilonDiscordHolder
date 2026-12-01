@@ -1,0 +1,85 @@
+# EpsilonDiscordHolder
+
+A Discord bot that holds a console program up to Discord. A player types `/play`, the bot starts the program for them in a thread of their own, posts what it prints, and types each message they send into it.
+
+It was made so friends can try the [EpsilonCombatEngine](https://github.com/RomajiQuadhash/EpsilonCombatEngine)'s TestMachine without installing anything. It is its own repository because it is not part of the engine: it only starts the built program and passes text, so it never needs to change when the engine does. What it runs is in `holder.json`.
+
+## How it plays
+
+- `/play` in a server channel makes a thread named after the player and starts the program there. In a thread or a direct message to the bot, it starts right there.
+- Every message the player sends in that place is one line typed into the program. Only the player's messages count, so others can watch and talk in the thread.
+- Discord won't send an empty message, so where the program says "Press Enter", any message does.
+- `/stop` ends it. So does `q` at TestMachine's menu, starting another with `/play`, or typing nothing for `idleMinutes`.
+- A player has one session at a time, and there are `maxSessions` places in all, since each session is a process on the machine the bot runs on.
+
+The bot only runs while its program is running on your machine. Friends can play when it is up.
+
+## Setting it up
+
+### 1. Publish TestMachine for the bot
+
+From this folder:
+
+```
+dotnet publish ..\EpsilonCombatEngine\TestMachine -c Release -o machine
+```
+
+This puts a copy of TestMachine and its scenarios in `machine/`, which is not in git. The bot runs that copy, so working on the engine never disturbs a fight someone is in. Run it again to give players a newer build. Sessions already running keep the files open, so stop the bot first.
+
+### 2. Try it without Discord
+
+```
+dotnet run --project DiscordHolder -- --local
+```
+
+This runs one session in the terminal and prints each message as the bot would post it, code fences and all. If TestMachine's menu comes up, the settings are right.
+
+### 3. Make the bot in Discord
+
+1. Go to https://discord.com/developers/applications and make a New Application.
+2. Under **Bot**, switch on **Message Content Intent**. Without it the bot can't read what players type in a server, and Discord refuses the connection.
+3. Under **Bot**, press Reset Token and copy the token. It is the bot's password: anyone who has it can act as the bot, so it goes in an environment variable and never in a file here.
+4. Under **OAuth2 > URL Generator**, tick the scopes `bot` and `applications.commands`, and the bot permissions View Channels, Send Messages, Create Public Threads and Send Messages in Threads. Open the URL it makes and add the bot to your server.
+
+### 4. Run it
+
+In PowerShell, for this window only:
+
+```
+$env:DISCORD_BOT_TOKEN = "the token"
+dotnet run --project DiscordHolder -c Release
+```
+
+Ctrl+C stops it, and every session with it. `/play` can take a few minutes to show up in Discord the first time.
+
+## holder.json
+
+| key | what it is |
+| --- | --- |
+| `command` | The program each session runs. A relative path is from the folder `holder.json` is in. |
+| `arguments` | What it is started with, one per entry. Players can't change them. `["--exact"]` would start TestMachine showing exact fractions. |
+| `workingDirectory` | Where it is started. Left out, it is the program's own folder. |
+| `maxSessions` | How many can run at once. |
+| `idleMinutes` | How long a session can go untouched before it is stopped. |
+| `playDescription` | What `/play` says it does in Discord's list of commands. |
+| `intro` | Posted at the start of each session, for what a player needs to know that the program doesn't say. |
+
+A different file can be given as the first argument: `dotnet run --project DiscordHolder -- other.json`.
+
+## What players can and can't reach
+
+A player's text only ever goes to the program's input, one line per message. They can't choose the program, its arguments or its folder. With TestMachine that means the menu, its options and the fight's picks, and nothing else.
+
+## Things to know
+
+- **Wide lines wrap on a phone.** The output is posted as code blocks so the columns line up, and TestMachine's choice lines are over 100 characters. It reads best on a desktop.
+- **The menu is two messages.** Discord allows 2000 characters in a message, so long output is cut between lines.
+- **An `--auto` fight is many messages**, and Discord slows a bot that posts quickly, so it arrives in bursts.
+
+## The code
+
+- `Program.cs` reads the settings and starts the bot, or one local session.
+- `HolderSettings.cs` is `holder.json`.
+- `ConsoleSession.cs` is one run of the program: it gathers output until the program goes quiet, and types lines in. It knows nothing of Discord.
+- `OutputChunker.cs` cuts output into messages.
+- `DiscordHost.cs` is the bot: the commands, the threads, and who is playing where.

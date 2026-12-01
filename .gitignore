@@ -1,0 +1,11 @@
+# Build output
+bin/
+obj/
+.vs/
+*.user
+
+# The published console program the bot runs. Made by dotnet publish, see README.md
+/machine/
+
+# In case the token is ever put in a file. It belongs in the environment
+.env
