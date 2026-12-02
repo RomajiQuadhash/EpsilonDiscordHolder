@@ -6,7 +6,7 @@ It was made so friends can try the [EpsilonCombatEngine](https://github.com/Roma
 
 ## How it plays
 
-- `/play` in a server channel makes a thread named after the player and starts the program there. In a thread or a direct message to the bot, it starts right there.
+- `/play` in a server channel starts the program in a thread named after the player. It makes the thread the first time and uses it again after that, opening it again if Discord had closed it for being quiet. In a thread or a direct message to the bot, it starts right there.
 - Every message the player sends in that place is one line typed into the program. Only the player's messages count, so others can watch and talk in the thread.
 - Where the program offers buttons, they are under its message, and pressing one types its line. Only the player can press them. Typing still works everywhere, and some things are only typed: a scenario is picked from TestMachine's menu by its number.
 - Buttons last until their question is answered. Pressing one shows which was pressed and grays the rest. Typing the answer takes them away.
@@ -41,7 +41,7 @@ This runs one session in the terminal and prints each message as the bot would p
 1. Go to https://discord.com/developers/applications and make a New Application.
 2. Under **Bot**, switch on **Message Content Intent**. Without it the bot can't read what players type in a server, and Discord refuses the connection.
 3. Under **Bot**, press Reset Token and copy the token. It is the bot's password: anyone who has it can act as the bot, so it only ever goes in a token file, which git ignores.
-4. Under **OAuth2 > URL Generator**, tick the scopes `bot` and `applications.commands`, and the bot permissions View Channels, Send Messages, Create Public Threads and Send Messages in Threads. Open the URL it makes and add the bot to your server.
+4. Under **OAuth2 > URL Generator**, tick the scopes `bot` and `applications.commands`, and the bot permissions View Channels, Send Messages, Create Public Threads, Send Messages in Threads and Read Message History. The last is for finding a player's thread again once Discord has closed it: without it they get a new thread each time. Open the URL it makes and add the bot to your server.
 
 ### 4. Run it
 

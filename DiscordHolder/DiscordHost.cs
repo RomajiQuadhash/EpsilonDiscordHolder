@@ -207,10 +207,11 @@ namespace DiscordHolder
             return channel.Id == command.ChannelId ? "Started. Make your picks here." : $"Started in <#{channel.Id}>. Make your picks there.";
         }
         /// <summary>
-        /// Where a session asked for by a command is played: a new thread when asked in a server's channel, so each player's fight has its own place,
+        /// Where a session asked for by a command is played: a thread of the player's own when asked in a server's channel, so each player's fight has its own place,
         /// and the place itself when asked in a thread or a direct message, or when a thread can't be made.
+        /// The player's thread from an earlier /play is used again if the channel still has it, so a channel doesn't fill with threads of the same name.
         /// </summary>
-        private static async Task<IMessageChannel> ChannelForAsync(SocketSlashCommand command)
+        private async Task<IMessageChannel> ChannelForAsync(SocketSlashCommand command)
         {
             //In a direct message the channel may not be known yet
             IMessageChannel here = command.Channel is IMessageChannel known ? known : await command.User.CreateDMChannelAsync();
@@ -219,9 +220,22 @@ namespace DiscordHolder
                 return here;
             }
             string player = (command.User as IGuildUser)?.DisplayName ?? command.User.GlobalName ?? command.User.Username;
+            string name = $"{player}'s session";
             try
             {
-                IThreadChannel thread = await text.CreateThreadAsync($"{player}'s session", ThreadType.PublicThread, ThreadArchiveDuration.OneHour);
+                if (await EarlierThreadAsync(text, name, command.User.Id) is IThreadChannel earlier)
+                {
+                    return earlier;
+                }
+            }
+            catch (Exception e)
+            {
+                //Looking through closed threads needs Read Message History. Without it a new thread is made, as before
+                Console.WriteLine($"Couldn't look for an earlier thread in #{text.Name}, so a new one is made: {e.Message}");
+            }
+            try
+            {
+                IThreadChannel thread = await text.CreateThreadAsync(name, ThreadType.PublicThread, ThreadArchiveDuration.OneHour);
                 if (command.User is IGuildUser member)
                 {
                     await thread.AddUserAsync(member);
@@ -233,6 +247,41 @@ namespace DiscordHolder
                 Console.WriteLine($"Couldn't make a thread in #{text.Name}, so the session is in the channel itself: {e.Message}");
                 return here;
             }
+        }
+        /// <summary>
+        /// The thread an earlier /play made for a player in a channel: one this bot made, with the name a new one would get, that nobody else is playing in.
+        /// Open threads are looked at first, then those Discord has closed for being quiet, and a closed one is opened again.
+        /// </summary>
+        /// <remarks>
+        /// A thread is known as the player's by its name, which comes from their name in the server. So after a change of name they get a new thread,
+        /// and two players with the same name would share one, though never at the same time.
+        /// </remarks>
+        /// <returns>The thread, or null if there is none to use again</returns>
+        private async Task<IThreadChannel?> EarlierThreadAsync(ITextChannel text, string name, ulong player)
+        {
+            bool Usable(IThreadChannel thread)
+            {
+                lock (sessions)
+                {
+                    return thread.Name == name && thread.OwnerId == client.CurrentUser.Id && !thread.IsLocked
+                        && !(sessions.TryGetValue(thread.Id, out PlayerSeat? seat) && seat.Owner != player);
+                }
+            }
+            if (text is not SocketTextChannel channel)
+            {
+                return null;
+            }
+            if (channel.Threads.FirstOrDefault(thread => !thread.IsArchived && Usable(thread)) is IThreadChannel open)
+            {
+                return open;
+            }
+            //The most recently closed ones only. A player whose thread is further back than that gets a new one
+            if ((await channel.GetPublicArchivedThreadsAsync(50, null, null)).FirstOrDefault(Usable) is IThreadChannel closed)
+            {
+                await closed.ModifyAsync(properties => properties.Archived = false);
+                return closed;
+            }
+            return null;
         }
         /// <summary>
         /// Stops a player's session, if they have one.
