@@ -48,8 +48,8 @@ Every time is how long from now. A prediction assumes every hit lands and nobody
 - `~` damage or healing started or ended
 - `+` a status or stat change began, and `-` it ended
 
-### Lanes
-Switch them on under **Options** at the menu. Each fighter gets a line, drawn like a subway map: the stops are the moments where something happens, and above them is how far away each is (0 is now, then 4, 10).
+## Lanes
+Press **Timeline** on your turn to see them once, or switch them on under **Options** at the menu to see them every turn. Each fighter gets a line, drawn like a subway map: the stops are the moments where something happens, and above them is how far away each is (0 is now, then 4, 10).
 - At a stop: `>` a turn, `*` a hit, `S` Staggered, `B` Broken, `X` knocked out, `^` back up. Several at once go together in `[ ]`.
 - Damage running on a fighter is drawn above its line as `/===\`, and one that overlaps it below as `\===/`.
 
