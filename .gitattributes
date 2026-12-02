@@ -1,0 +1,2 @@
+# A .cmd file is run by Windows, which can lose its place in one with other line endings
+*.cmd text eol=crlf

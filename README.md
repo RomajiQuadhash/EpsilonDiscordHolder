@@ -20,13 +20,19 @@ The bot only runs while its program is running on your machine. Friends can play
 
 ### 1. Publish TestMachine for the bot
 
-From this folder:
+Double-click `republish.cmd` in this folder, or run it from a terminal. It expects EpsilonCombatEngine in the folder next to this one, and does this for you:
 
 ```
 dotnet publish ..\EpsilonCombatEngine\TestMachine -c Release -o machine
 ```
 
-This puts a copy of TestMachine and its scenarios in `machine/`, which is not in git. The bot runs that copy, so working on the engine never disturbs a fight someone is in. Run it again to give players a newer build. Sessions already running keep the files open, so stop the bot first.
+This puts a copy of TestMachine and its scenarios in `machine/`, which is not in git. The bot runs that copy, so working on the engine never disturbs a fight someone is in.
+
+Run it again to give players a newer build. It builds the engine as it is on disk, committed or not.
+
+- **The bot can stay up.** It starts the program anew for each `/play`, so the next one gets the new copy.
+- **A fight in progress can't.** Its TestMachine holds the old files open, so the script stops and says so if one is running. Wait for it, or end it with `/stop`.
+- **To know the copy is new,** read the script's last lines. It ends with `Done. The bot's copy was built` and a date and time, which is when the program's file was last written. A build that changed something gives the time you ran it. A build that found nothing changed leaves the older time, since the copy was already current. A failed build says so and shows the reason.
 
 ### 2. Try it without Discord
 
