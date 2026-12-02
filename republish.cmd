@@ -4,6 +4,8 @@ rem which is the copy the bot runs. Double-click it, or run it from a terminal.
 rem
 rem The bot itself can stay up: it starts the new copy for the next /play. A fight in progress can't,
 rem since its TestMachine holds the old files open, so this stops and says so if one is running.
+rem Only a TestMachine started from "machine" counts. One run from the engine's own folder, as when
+rem scenarios are being tried there, holds none of these files open.
 setlocal
 cd /d "%~dp0"
 set "ENGINE=..\EpsilonCombatEngine"
@@ -13,9 +15,9 @@ if not exist "%ENGINE%\TestMachine\TestMachine.csproj" (
     goto failed
 )
 
-tasklist /FI "IMAGENAME eq TestMachine.exe" 2>nul | findstr /I "TestMachine.exe" >nul
-if not errorlevel 1 (
-    echo TestMachine is running: a fight is in progress, or it is open in a terminal.
+powershell -NoProfile -Command "if (Get-Process TestMachine -ErrorAction SilentlyContinue | Where-Object { $_.Path -like (Join-Path (Get-Location) 'machine\*') }) { exit 1 }"
+if errorlevel 1 (
+    echo The bot's TestMachine is running: a fight is in progress.
     echo Wait for it to end, or stop it with /stop in Discord, and run this again.
     goto failed
 )
