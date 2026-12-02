@@ -5,7 +5,8 @@ namespace DiscordHolder
 {
     /// <summary>
     /// The bot. /play starts the console program for whoever asked, in a thread of their own, and from then on each message they send there is a line typed into it.
-    /// /stop ends it. Anyone can read a thread, so friends can watch a fight, but only the player's messages reach the program.
+    /// Where the program offers buttons (see ButtonLine), they are put under its output, and pressing one types its line.
+    /// /stop ends it. Anyone can read a thread, so friends can watch a fight, but only the player's messages and presses reach the program.
     /// </summary>
     /// <remarks>
     /// Reading what players type needs the Message Content intent, which has to be switched on for the bot in Discord's developer portal.
@@ -15,14 +16,28 @@ namespace DiscordHolder
     {
         private const string PlayCommand = "play";
         private const string StopCommand = "stop";
+        /// <summary>
+        /// What a button's ID starts with. After it comes the button's place in its message, which is all that is needed to find its line again.
+        /// </summary>
+        private const string ButtonPrefix = "key:";
+        /// <summary>
+        /// Discord's limits: buttons in one row, buttons in one message (five rows), and characters on a button.
+        /// </summary>
+        private const int ButtonsInRow = 5;
+        private const int ButtonsInMessage = 25;
+        private const int ButtonNameLength = 80;
+        /// <summary>
+        /// Sent as the text of a message that is only buttons, so the message is never empty. A space that takes no room.
+        /// </summary>
+        private const string NoText = "\u200b";
         private readonly DiscordSocketClient client = new(new DiscordSocketConfig
         {
             GatewayIntents = GatewayIntents.Guilds | GatewayIntents.GuildMessages | GatewayIntents.DirectMessages | GatewayIntents.MessageContent,
         });
         /// <summary>
-        /// The running sessions, by the channel each is played in. Also the lock for itself and channelOf.
+        /// The running sessions, by the channel each is played in. Also the lock for itself, channelOf, and what each seat holds.
         /// </summary>
-        private readonly Dictionary<ulong, (ulong Owner, ConsoleSession Session)> sessions = [];
+        private readonly Dictionary<ulong, PlayerSeat> sessions = [];
         /// <summary>
         /// The channel each player's session is in. A player has one session at a time.
         /// </summary>
@@ -67,6 +82,11 @@ namespace DiscordHolder
                 return Task.CompletedTask;
             };
             client.MessageReceived += OnMessageAsync;
+            client.ButtonExecuted += button =>
+            {
+                _ = Task.Run(() => OnButtonAsync(button));
+                return Task.CompletedTask;
+            };
             Console.CancelKeyPress += (_, e) =>
             {
                 e.Cancel = true;
@@ -79,7 +99,7 @@ namespace DiscordHolder
             List<ConsoleSession> running;
             lock (sessions)
             {
-                running = [.. sessions.Values.Select(entry => entry.Session)];
+                running = [.. sessions.Values.Select(seat => seat.Session).OfType<ConsoleSession>()];
             }
             foreach (ConsoleSession session in running)
             {
@@ -155,7 +175,7 @@ namespace DiscordHolder
             IMessageChannel channel = await ChannelForAsync(command);
             lock (sessions)
             {
-                if (sessions.TryGetValue(channel.Id, out (ulong Owner, ConsoleSession Session) there) && there.Owner != command.User.Id)
+                if (sessions.TryGetValue(channel.Id, out PlayerSeat? there) && there.Owner != command.User.Id)
                 {
                     return "Someone else is playing here. Use /play in a channel, and you get a thread of your own.";
                 }
@@ -166,10 +186,12 @@ namespace DiscordHolder
             {
                 await channel.SendMessageAsync(settings.Intro, allowedMentions: AllowedMentions.None);
             }
+            PlayerSeat seat = new(command.User.Id, channel);
             ConsoleSession session;
             try
             {
-                session = ConsoleSession.Start(settings, text => channel.SendMessageAsync(text, allowedMentions: AllowedMentions.None));
+                session = ConsoleSession.Start(settings, (text, buttons) => PostAsync(seat, text, buttons));
+                seat.Session = session;
             }
             catch (Exception e)
             {
@@ -178,11 +200,11 @@ namespace DiscordHolder
             }
             lock (sessions)
             {
-                sessions[channel.Id] = (command.User.Id, session);
+                sessions[channel.Id] = seat;
                 channelOf[command.User.Id] = channel.Id;
             }
-            _ = WatchAsync(channel, command.User.Id, session);
-            return channel.Id == command.ChannelId ? "Started. Type your picks here." : $"Started in <#{channel.Id}>. Type your picks there.";
+            _ = WatchAsync(seat, session);
+            return channel.Id == command.ChannelId ? "Started. Make your picks here." : $"Started in <#{channel.Id}>. Make your picks there.";
         }
         /// <summary>
         /// Where a session asked for by a command is played: a new thread when asked in a server's channel, so each player's fight has its own place,
@@ -236,21 +258,24 @@ namespace DiscordHolder
         /// <summary>
         /// Waits for a session to end, then frees its place and says so where it was played.
         /// </summary>
-        private async Task WatchAsync(IMessageChannel channel, ulong owner, ConsoleSession session)
+        private async Task WatchAsync(PlayerSeat seat, ConsoleSession session)
         {
             await session.Completion;
+            IMessageChannel channel = seat.Channel;
             lock (sessions)
             {
                 //Not if the player has already started another in the same place
-                if (sessions.TryGetValue(channel.Id, out (ulong Owner, ConsoleSession Session) entry) && entry.Session == session)
+                if (sessions.TryGetValue(channel.Id, out PlayerSeat? entry) && entry == seat)
                 {
                     sessions.Remove(channel.Id);
                 }
-                if (channelOf.TryGetValue(owner, out ulong at) && at == channel.Id && !sessions.ContainsKey(at))
+                if (channelOf.TryGetValue(seat.Owner, out ulong at) && at == channel.Id && !sessions.ContainsKey(at))
                 {
-                    channelOf.Remove(owner);
+                    channelOf.Remove(seat.Owner);
                 }
             }
+            //Nothing is left to answer them
+            await RetireAsync(TakeLive(seat));
             try
             {
                 string why = session.StopReason is string reason ? $"The session ended: {reason}." : "The program ended.";
@@ -270,21 +295,138 @@ namespace DiscordHolder
             {
                 return Task.CompletedTask;
             }
-            ConsoleSession? session = null;
+            PlayerSeat? seat = null;
             lock (sessions)
             {
-                if (sessions.TryGetValue(message.Channel.Id, out (ulong Owner, ConsoleSession Session) entry) && entry.Owner == message.Author.Id)
+                if (sessions.TryGetValue(message.Channel.Id, out PlayerSeat? entry) && entry.Owner == message.Author.Id)
                 {
-                    session = entry.Session;
+                    seat = entry;
                 }
             }
             //One line at a time, as a terminal would take it. A message with no text (a picture, say) is nothing to type
             string line = message.Content.Split('\n')[0].Trim();
-            if (session is not null && line.Length > 0)
+            if (seat?.Session is ConsoleSession session && line.Length > 0)
             {
                 session.Send(line);
+                //The question has been answered by typing, so its buttons go. Not waited for: it is only tidying
+                _ = RetireAsync(TakeLive(seat));
             }
             return Task.CompletedTask;
+        }
+        /// <summary>
+        /// Posts a message of a session's output, with the buttons the program offers under it.
+        /// </summary>
+        private async Task PostAsync(PlayerSeat seat, string text, IReadOnlyList<ConsoleButton> buttons)
+        {
+            if (buttons.Count == 0)
+            {
+                await seat.Channel.SendMessageAsync(text, allowedMentions: AllowedMentions.None);
+                return;
+            }
+            //New buttons mean a new question, so any still up from the one before are done with
+            await RetireAsync(TakeLive(seat));
+            List<(IUserMessage Message, IReadOnlyList<ConsoleButton> Buttons)> posted = [];
+            //More than one message holds go under messages of their own, in the same order
+            foreach (ConsoleButton[] group in buttons.Chunk(ButtonsInMessage))
+            {
+                string content = posted.Count == 0 && text.Length > 0 ? text : NoText;
+                posted.Add((await seat.Channel.SendMessageAsync(content, components: Components(group, null), allowedMentions: AllowedMentions.None), group));
+            }
+            lock (sessions)
+            {
+                seat.Live = posted;
+            }
+        }
+        /// <summary>
+        /// Types a pressed button's line into its session, and shows on the message which one was pressed.
+        /// </summary>
+        private async Task OnButtonAsync(SocketMessageComponent press)
+        {
+            try
+            {
+                PlayerSeat? seat;
+                IReadOnlyList<ConsoleButton>? buttons = null;
+                List<(IUserMessage Message, IReadOnlyList<ConsoleButton> Buttons)> others = [];
+                lock (sessions)
+                {
+                    if (sessions.TryGetValue(press.Channel.Id, out seat) && seat.Owner == press.User.Id)
+                    {
+                        buttons = seat.Live.FirstOrDefault(live => live.Message.Id == press.Message.Id).Buttons;
+                        if (buttons is not null)
+                        {
+                            others = [.. seat.Live.Where(live => live.Message.Id != press.Message.Id)];
+                            seat.Live = [];
+                        }
+                    }
+                }
+                if (seat is not null && seat.Owner != press.User.Id)
+                {
+                    await press.RespondAsync("Only the player whose fight this is can press these.", ephemeral: true);
+                    return;
+                }
+                if (seat?.Session is not ConsoleSession session || buttons is null
+                    || !int.TryParse(press.Data.CustomId.AsSpan(ButtonPrefix.Length), out int index) || index < 0 || index >= buttons.Count)
+                {
+                    //From a question already answered, or a session that has ended (the bot may have been restarted since)
+                    await press.RespondAsync("Those buttons are from an earlier question.", ephemeral: true);
+                    return;
+                }
+                session.Send(buttons[index].Key);
+                //This is also the answer Discord waits for, without which the press shows as failed
+                await press.UpdateAsync(message => message.Components = Components(buttons, index));
+                await RetireAsync(others);
+            }
+            catch (Exception e)
+            {
+                Console.WriteLine($"A button press failed: {e.Message}");
+            }
+        }
+        /// <summary>
+        /// Takes a seat's live buttons from it, so that they can only be answered or retired once.
+        /// </summary>
+        private List<(IUserMessage Message, IReadOnlyList<ConsoleButton> Buttons)> TakeLive(PlayerSeat seat)
+        {
+            lock (sessions)
+            {
+                List<(IUserMessage Message, IReadOnlyList<ConsoleButton> Buttons)> live = seat.Live;
+                seat.Live = [];
+                return live;
+            }
+        }
+        /// <summary>
+        /// Takes the buttons off messages whose question is no longer the one being asked, so that nobody presses one by mistake.
+        /// </summary>
+        private static async Task RetireAsync(List<(IUserMessage Message, IReadOnlyList<ConsoleButton> Buttons)> retired)
+        {
+            foreach ((IUserMessage message, _) in retired)
+            {
+                try
+                {
+                    await message.ModifyAsync(properties => properties.Components = new ComponentBuilder().Build());
+                }
+                catch (Exception e)
+                {
+                    //The message may be gone. The press would be refused anyway, so this is only untidy
+                    Console.WriteLine($"Couldn't take old buttons off a message: {e.Message}");
+                }
+            }
+        }
+        /// <summary>
+        /// Buttons as Discord shows them, five to a row, in the order given.
+        /// </summary>
+        /// <param name="pressed">The place of the one that was pressed, to show them all as used with that one marked, or null while they can still be pressed</param>
+        private static MessageComponent Components(IReadOnlyList<ConsoleButton> buttons, int? pressed)
+        {
+            ComponentBuilder builder = new();
+            for (int i = 0; i < buttons.Count; i++)
+            {
+                string name = buttons[i].Name.Length > ButtonNameLength ? buttons[i].Name[..(ButtonNameLength - 3)] + "..." : buttons[i].Name;
+                //Picks stand out from the rest (about, back, options), which are every key that isn't a number above 0
+                bool pick = int.TryParse(buttons[i].Key, out int number) && number > 0;
+                ButtonStyle style = pressed == i ? ButtonStyle.Success : pick && pressed is null ? ButtonStyle.Primary : ButtonStyle.Secondary;
+                builder.WithButton(name, $"{ButtonPrefix}{i}", style, disabled: pressed is not null, row: i / ButtonsInRow);
+            }
+            return builder.Build();
         }
     }
 }

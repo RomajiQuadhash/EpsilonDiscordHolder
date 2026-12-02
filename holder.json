@@ -2,8 +2,10 @@
   // The program each session runs. Relative paths are from this file's folder.
   // "machine" is where the README has TestMachine published to. It is not in git.
   "command": "machine/TestMachine.exe",
-  // Given to the program as they are. Players can't change them. With none, TestMachine shows its menu.
-  "arguments": [],
+  // Given to the program as they are. Players can't change them. With no path, TestMachine shows its menu.
+  // --discord has it write a line of buttons before each question, which the bot puts under its messages,
+  // and not write the player's line back at them.
+  "arguments": ["--discord"],
   // Each session is a process on this machine, so this many at most.
   "maxSessions": 8,
   // A session nobody has typed in for this long is stopped.
@@ -11,5 +13,5 @@
   // The only channel in a server where /play works, by name. Each fight is a thread in it. "" for anywhere.
   "channel": "game",
   "playDescription": "Play a fight in the Epsilon combat sandbox",
-  "intro": "Type a number to pick. Where it says to press Enter, send any message (Discord won't send an empty one). Only your messages here reach the fight, so others can watch and talk. `/stop` ends it.",
+  "intro": "Press a button, or type what it stands for. A scenario is picked from the menu by typing its number. Only your presses and messages here reach the fight, so others can watch and talk. `/stop` ends it.",
 }

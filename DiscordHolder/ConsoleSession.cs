@@ -20,7 +20,7 @@ namespace DiscordHolder
         /// </summary>
         private static readonly TimeSpan Quiet = TimeSpan.FromMilliseconds(350);
         private readonly Process process;
-        private readonly Func<string, Task> post;
+        private readonly Func<string, IReadOnlyList<ConsoleButton>, Task> post;
         private readonly TimeSpan idleLimit;
         /// <summary>
         /// What the program has printed and hasn't been handed on yet. Also the lock for lastOutput and lastInput.
@@ -46,7 +46,7 @@ namespace DiscordHolder
                 }
             }
         }
-        private ConsoleSession(Process process, Func<string, Task> post, TimeSpan idleLimit)
+        private ConsoleSession(Process process, Func<string, IReadOnlyList<ConsoleButton>, Task> post, TimeSpan idleLimit)
         {
             this.process = process;
             this.post = post;
@@ -56,9 +56,11 @@ namespace DiscordHolder
         /// <summary>
         /// Starts the program.
         /// </summary>
-        /// <param name="post">Called with each message of output, already cut and fenced for Discord, one at a time and in order</param>
+        /// <param name="post">Called with each message of output, already cut and fenced for Discord, one at a time and in order.
+        /// With it come the buttons the program offers for its next line of input: with the last message of what it printed, and none with the others.
+        /// The message is empty if the program printed buttons and nothing else</param>
         /// <exception cref="System.ComponentModel.Win32Exception">If the program can't be started</exception>
-        public static ConsoleSession Start(HolderSettings settings, Func<string, Task> post)
+        public static ConsoleSession Start(HolderSettings settings, Func<string, IReadOnlyList<ConsoleButton>, Task> post)
         {
             ProcessStartInfo info = new()
             {
@@ -143,9 +145,15 @@ namespace DiscordHolder
                 {
                     try
                     {
-                        foreach (string message in OutputChunker.Split(text))
+                        string shown = ButtonLine.Extract(text, out IReadOnlyList<ConsoleButton> buttons);
+                        List<string> messages = [.. OutputChunker.Split(shown)];
+                        if (messages.Count == 0 && buttons.Count > 0)
                         {
-                            await post(message);
+                            messages.Add("");
+                        }
+                        for (int i = 0; i < messages.Count; i++)
+                        {
+                            await post(messages[i], i == messages.Count - 1 ? buttons : []);
                         }
                     }
                     catch (Exception e)
@@ -220,7 +228,9 @@ namespace DiscordHolder
                 int take = pending.Length;
                 if (!ended && DateTime.UtcNow - lastOutput < Quiet)
                 {
-                    if (pending.Length < OutputChunker.Limit)
+                    //Several messages' worth, so a long fight an AI plays shows as it goes, while a screen and its prompt, which come in one burst,
+                    //stay together and the buttons end up under the prompt
+                    if (pending.Length < OutputChunker.Limit * 4)
                     {
                         return null;
                     }

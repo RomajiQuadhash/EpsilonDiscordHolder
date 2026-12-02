@@ -8,7 +8,9 @@ It was made so friends can try the [EpsilonCombatEngine](https://github.com/Roma
 
 - `/play` in a server channel makes a thread named after the player and starts the program there. In a thread or a direct message to the bot, it starts right there.
 - Every message the player sends in that place is one line typed into the program. Only the player's messages count, so others can watch and talk in the thread.
-- Discord won't send an empty message, so where the program says "Press Enter", any message does.
+- Where the program offers buttons, they are under its message, and pressing one types its line. Only the player can press them. Typing still works everywhere, and some things are only typed: a scenario is picked from TestMachine's menu by its number.
+- Buttons last until their question is answered. Pressing one shows which was pressed and grays the rest. Typing the answer takes them away.
+- Discord won't send an empty message, so where the program says "Press Enter" there is a button for it, and any message does too.
 - `/stop` ends it. So does `q` at TestMachine's menu, starting another with `/play`, or typing nothing for `idleMinutes`.
 - A player has one session at a time, and there are `maxSessions` places in all, since each session is a process on the machine the bot runs on.
 
@@ -75,7 +77,7 @@ Start each in its own terminal: `dotnet run --project DiscordHolder -c Release` 
 | key | what it is |
 | --- | --- |
 | `command` | The program each session runs. A relative path is from the folder `holder.json` is in. |
-| `arguments` | What it is started with, one per entry. Players can't change them. `["--exact"]` would start TestMachine showing exact fractions. |
+| `arguments` | What it is started with, one per entry. Players can't change them. `["--discord"]` has TestMachine offer buttons (below). `["--discord", "--exact"]` would also start it showing exact fractions. |
 | `workingDirectory` | Where it is started. Left out, it is the program's own folder. |
 | `maxSessions` | How many can run at once. |
 | `idleMinutes` | How long a session can go untouched before it is stopped. |
@@ -85,14 +87,30 @@ Start each in its own terminal: `dotnet run --project DiscordHolder -c Release` 
 
 A different file can be given as the first argument: `dotnet run --project DiscordHolder -- other.json`.
 
+## Buttons
+
+A program offers buttons by printing a line made of nothing but them, each `[name|key]`, with single spaces between, just before it waits for a line of input:
+
+```
+[Quick Shot|1] [Heavy Blow|2] [About a choice|?]
+```
+
+The bot takes that line out of what it posts and puts the buttons under the message. Pressing one types its key, exactly as if the player had sent it as a message. If what the program printed holds more than one such line, only the last is used, since the earlier ones were for questions already answered.
+
+TestMachine prints these lines when it is started with `--discord`, and then doesn't print the player's line back at them, since their message is already there. `TestMachine/Discord.md` in the engine's repository is the reference for the format and for where TestMachine offers what. A program that prints no such lines is played by typing alone.
+
+Discord allows 25 buttons under a message, five to a row. More than that go under further messages of their own, in the same order. A name over 80 characters is cut.
+
+Buttons last until the player answers, by pressing or typing, or until newer buttons are posted, and not just until the next output. A screen longer than one message is posted in parts, and going by output alone would retire the buttons as soon as the next part arrived.
+
 ## What players can and can't reach
 
-A player's text only ever goes to the program's input, one line per message. They can't choose the program, its arguments or its folder. With TestMachine that means the menu, its options and the fight's picks, and nothing else.
+A player's text only ever goes to the program's input, one line per message, and a button only ever sends the key the program gave it. They can't choose the program, its arguments or its folder. With TestMachine that means the menu, its options and the fight's picks, and nothing else.
 
 ## Things to know
 
 - **Wide lines wrap on a phone.** The output is posted as code blocks so the columns line up, and TestMachine's choice lines are over 100 characters. It reads best on a desktop.
-- **The menu is two messages.** Discord allows 2000 characters in a message, so long output is cut between lines.
+- **The menu is two messages.** Discord allows 2000 characters in a message, so long output is cut between lines. Buttons go under the last one.
 - **An `--auto` fight is many messages**, and Discord slows a bot that posts quickly, so it arrives in bursts.
 
 ## The code
@@ -101,4 +119,6 @@ A player's text only ever goes to the program's input, one line per message. The
 - `HolderSettings.cs` is `holder.json`.
 - `ConsoleSession.cs` is one run of the program: it gathers output until the program goes quiet, and types lines in. It knows nothing of Discord.
 - `OutputChunker.cs` cuts output into messages.
-- `DiscordHost.cs` is the bot: the commands, the threads, and who is playing where.
+- `ButtonLine.cs` finds the button lines in output, and `ConsoleButton.cs` is one button.
+- `DiscordHost.cs` is the bot: the commands, the threads, the buttons, and who is playing where.
+- `PlayerSeat.cs` is one player's place: their session, where it is played, and the buttons that can still be pressed.

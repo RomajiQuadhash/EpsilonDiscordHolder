@@ -112,16 +112,21 @@
             return null;
         }
         /// <summary>
-        /// Plays one session in this terminal: what is typed here goes to the program, and each message it would post is printed.
+        /// Plays one session in this terminal: what is typed here goes to the program, and each message it would post is printed,
+        /// with the buttons that would be under it listed as what each says and the line it sends.
         /// </summary>
         static async Task<int> RunLocalAsync(HolderSettings settings)
         {
             ConsoleSession session;
             try
             {
-                session = ConsoleSession.Start(settings, message =>
+                session = ConsoleSession.Start(settings, (message, buttons) =>
                 {
                     Console.WriteLine(message);
+                    if (buttons.Count > 0)
+                    {
+                        Console.WriteLine($"(buttons: {string.Join("  ", buttons.Select(button => $"{button.Name} = {button.Key}"))})");
+                    }
                     return Task.CompletedTask;
                 });
             }
