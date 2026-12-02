@@ -109,6 +109,29 @@ Discord allows 25 buttons under a message, five to a row. More than that go unde
 
 Buttons last until the player answers, by pressing or typing, or until newer buttons are posted, and not just until the next output. A screen longer than one message is posted in parts, and going by output alone would retire the buttons as soon as the next part arrived.
 
+## Posting a document to a channel
+
+The same program can put a Markdown document into a channel as a run of messages, so the channel reads as the document. It was made for the engine's `scenario/Difficulty.md`.
+
+See what would be posted first. This prints the messages and posts nothing, and needs no token:
+
+```
+dotnet run --project DiscordHolder -- --post ..\EpsilonCombatEngine\scenario\Difficulty.md --dry-run
+```
+
+Then post it, to the channel with that name in the bot's server:
+
+```
+dotnet run --project DiscordHolder -- --post ..\EpsilonCombatEngine\scenario\Difficulty.md --channel difficulty
+```
+
+- **It can be run while the bot is up.** It uses the bot's token but not its connection, so the two don't get in each other's way.
+- **`--replace` posts a newer version in place of the old.** It first deletes the messages the bot posted in that channel before, looking back 100 messages, and nobody else's. Without it the new copy goes under the old one.
+- **Discord shows most Markdown as it is**, so headings, bold, lists and code are untouched. It has no tables, so a table becomes a list: one item for each row, cells separated by dots, a cell that is only a number given its column's heading (`Rank 4`), and the first other cell made bold.
+- **A new message starts at each `#` and `##` heading**, and wherever the next paragraph wouldn't fit in Discord's 2000 characters. A list too long for one message is cut between its items.
+- **The bot needs to see the channel and post in it.** For `--replace` it also needs Read Message History there.
+- **A channel only the bot can post in reads best**, since nothing then lands between the messages. In the channel's permissions, deny Send Messages to everyone and allow it to the bot.
+
 ## What players can and can't reach
 
 A player's text only ever goes to the program's input, one line per message, and a button only ever sends the key the program gave it. They can't choose the program, its arguments or its folder. With TestMachine that means the menu, its options and the fight's picks, and nothing else.
@@ -127,4 +150,5 @@ A player's text only ever goes to the program's input, one line per message, and
 - `OutputChunker.cs` cuts output into messages.
 - `ButtonLine.cs` finds the button lines in output, and `ConsoleButton.cs` is one button.
 - `DiscordHost.cs` is the bot: the commands, the threads, the buttons, and who is playing where.
+- `MarkdownPosts.cs` cuts a Markdown document into messages, and `ChannelPoster.cs` posts them to a channel.
 - `PlayerSeat.cs` is one player's place: their session, where it is played, and the buttons that can still be pressed.
