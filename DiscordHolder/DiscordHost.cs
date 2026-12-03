@@ -75,6 +75,24 @@ namespace DiscordHolder
                 return Task.CompletedTask;
             };
             client.Ready += RegisterCommandsAsync;
+            //Said after every connection, the first and each one Discord.Net makes again by itself after a drop:
+            //left unsaid, the bot can come back from a drop still shown as offline while it answers
+            client.Connected += () =>
+            {
+                _ = Task.Run(async () =>
+                {
+                    try
+                    {
+                        await client.SetStatusAsync(UserStatus.Online);
+                    }
+                    catch (Exception e)
+                    {
+                        //The connection dropped again before it was sent. The next one says it
+                        Console.WriteLine($"The status wasn't set: {e.Message}");
+                    }
+                });
+                return Task.CompletedTask;
+            };
             //Discord.Net wants its handlers back quickly, so the work goes to its own task
             client.SlashCommandExecuted += command =>
             {
