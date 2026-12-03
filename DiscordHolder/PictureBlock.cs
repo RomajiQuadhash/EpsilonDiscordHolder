@@ -1,14 +1,14 @@
 namespace DiscordHolder
 {
     /// <summary>
-    /// Finds the pictures in a console program's output. A picture is the lines between a line that is only [image:ansi] and a line that is only [/image]:
-    /// text to be drawn as an image, with its colors given as ANSI escape codes, as a terminal would show it.
+    /// Finds the pictures in a console program's output. A picture is the lines between a line that is only [image:kind] and a line that is only [/image].
+    /// The kind says how the lines are to be read: "ansi" is text to be drawn as a terminal would show it, with its colors given as ANSI escape codes (AnsiPicture),
+    /// and "lanes" is a list of what is on a lane chart (LaneList), which LanePicture draws.
     /// It is for what has to keep its shape, like a chart: a phone wraps a wide code block, and makes a picture smaller to fit instead.
     /// </summary>
     /// <remarks>
     /// The format is TestMachine's, written when it is started with --discord, and TestMachine/Discord.md in EpsilonCombatEngine is its reference.
-    /// Any program can write the same lines. What follows the colon says how the lines are to be read, so another kind of picture can be added later
-    /// without changing how they are found. A kind that isn't known is posted as text.
+    /// Any program can write the same lines. A kind that isn't known is posted as text, markers and all.
     /// Claude written, Romaji approved
     /// </remarks>
     internal static class PictureBlock
@@ -22,30 +22,36 @@ namespace DiscordHolder
         /// </summary>
         private const string End = "[/image]";
         /// <summary>
-        /// The kind for text with ANSI colors, the only one there is so far.
+        /// The kind for text with ANSI colors.
         /// </summary>
-        private const string Ansi = "ansi";
+        public const string Ansi = "ansi";
+        /// <summary>
+        /// The kind for a list of what is on a lane chart.
+        /// </summary>
+        public const string Lanes = "lanes";
         /// <summary>
         /// Cuts output into the pieces it is made of, in order: text, and pictures between.
         /// </summary>
-        /// <returns>Each piece, as text or as a picture's lines, the other being null. Text can be empty</returns>
-        public static List<(string? Text, IReadOnlyList<string>? Picture)> Split(string output)
+        /// <returns>Each piece: text, with no kind and no picture, or a picture's kind and lines, with no text. Text can be empty</returns>
+        public static List<(string? Text, string? Kind, IReadOnlyList<string>? Picture)> Split(string output)
         {
-            List<(string? Text, IReadOnlyList<string>? Picture)> pieces = [];
+            List<(string? Text, string? Kind, IReadOnlyList<string>? Picture)> pieces = [];
             List<string> text = [];
             List<string>? picture = null;
+            string? kind = null;
             foreach (string line in output.Replace("\r\n", "\n").Split('\n'))
             {
                 string trimmed = line.Trim();
-                if (picture is null && KindOf(trimmed) == Ansi)
+                if (picture is null && KindOf(trimmed) is string started)
                 {
-                    pieces.Add((string.Join('\n', text), null));
+                    pieces.Add((string.Join('\n', text), null, null));
                     text = [];
                     picture = [];
+                    kind = started;
                 }
                 else if (picture is not null && trimmed == End)
                 {
-                    pieces.Add((null, picture));
+                    pieces.Add((null, kind, picture));
                     picture = null;
                 }
                 else
@@ -56,9 +62,9 @@ namespace DiscordHolder
             if (picture is not null)
             {
                 //The program ended, or was stopped, part of the way through one. What there is of it is still worth showing
-                pieces.Add((null, picture));
+                pieces.Add((null, kind, picture));
             }
-            pieces.Add((string.Join('\n', text), null));
+            pieces.Add((string.Join('\n', text), null, null));
             return pieces;
         }
         /// <summary>
@@ -72,7 +78,7 @@ namespace DiscordHolder
             foreach (string line in output.Split('\n'))
             {
                 string trimmed = line.Trim();
-                if (open < 0 && KindOf(trimmed) == Ansi)
+                if (open < 0 && KindOf(trimmed) is not null)
                 {
                     open = at;
                 }
@@ -87,10 +93,11 @@ namespace DiscordHolder
         /// <summary>
         /// The kind of picture a line starts.
         /// </summary>
-        /// <returns>The kind, or null if the line doesn't start one</returns>
+        /// <returns>The kind, or null if the line doesn't start one of a kind that is known</returns>
         private static string? KindOf(string line)
         {
-            return line.StartsWith(StartOpening) && line.EndsWith(']') ? line[StartOpening.Length..^1] : null;
+            string? kind = line.StartsWith(StartOpening) && line.EndsWith(']') ? line[StartOpening.Length..^1] : null;
+            return kind is Ansi or Lanes ? kind : null;
         }
     }
 }
