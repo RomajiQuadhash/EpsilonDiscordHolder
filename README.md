@@ -109,6 +109,27 @@ Discord allows 25 buttons under a message, five to a row. More than that go unde
 
 Buttons last until the player answers, by pressing or typing, or until newer buttons are posted, and not just until the next output. A screen longer than one message is posted in parts, and going by output alone would retire the buttons as soon as the next part arrived.
 
+## Pictures
+
+A phone wraps a code block wider than its screen, and a program's console colors never reach the bot. So a program can ask for part of its output to be posted as a picture, by printing a line that is only `[image:ansi]` before it and a line that is only `[/image]` after it:
+
+```
+[image:ansi]
+Ana       ---[--]---------------[X*]
+Brute     ---[S*]---------------[--]
+[/image]
+```
+
+The bot draws those lines as a terminal would show them, light Consolas on a dark background with every character the same width, and posts the image under the text that came before it, in the same message. What comes after starts a new message. Discord makes a picture smaller to fit a phone, and a tap opens it at full size.
+
+- **Colors are ANSI escape codes in the text**, the ones a terminal understands: `ESC[0m` for none, 30 to 37 and 90 to 97 for the characters, 40 to 47 and 100 to 107 for what is behind them. Other escape codes are dropped.
+- **Space that every line starts with is left off**, and so are blank lines at the top and bottom.
+- **`ansi` is the kind of picture, and the only one so far.** A block of a kind the bot doesn't know is posted as text, markers and all. `Plan Pictures.md` says what another kind, such as a chart drawn as shapes, would take.
+- **A picture that can't be drawn is posted as text**, without its color codes, and the reason is written in the bot's terminal.
+- **With `--local`, each picture is saved as a file** in the temporary folder and its path is printed, since a terminal can't show it.
+
+TestMachine does this for its timeline when it is started with `--discord`. `TestMachine/Discord.md` in the engine's repository says where.
+
 ## Posting a document to a channel
 
 The same program can put a Markdown document into a channel as a run of messages, so the channel reads as the document. It was made for the engine's `scenario/Difficulty.md`.
@@ -138,7 +159,7 @@ A player's text only ever goes to the program's input, one line per message, and
 
 ## Things to know
 
-- **Wide lines wrap on a phone.** The output is posted as code blocks so the columns line up, and TestMachine's choice lines are over 100 characters. It reads best on a desktop.
+- **Wide lines wrap on a phone.** The output is posted as code blocks so the columns line up, and TestMachine's choice lines are over 100 characters. It reads best on a desktop. The timeline is a picture, so it doesn't wrap.
 - **The menu is two messages.** Discord allows 2000 characters in a message, so long output is cut between lines. Buttons go under the last one.
 - **An `--auto` fight is many messages**, and Discord slows a bot that posts quickly, so it arrives in bursts.
 
@@ -146,9 +167,10 @@ A player's text only ever goes to the program's input, one line per message, and
 
 - `Program.cs` reads the settings and starts the bot, or one local session.
 - `HolderSettings.cs` is `holder.json`.
-- `ConsoleSession.cs` is one run of the program: it gathers output until the program goes quiet, and types lines in. It knows nothing of Discord.
+- `ConsoleSession.cs` is one run of the program: it gathers output until the program goes quiet, makes messages of it, and types lines in. It knows nothing of Discord.
 - `OutputChunker.cs` cuts output into messages.
 - `ButtonLine.cs` finds the button lines in output, and `ConsoleButton.cs` is one button.
+- `PictureBlock.cs` finds the pictures in output, and `AnsiPicture.cs` draws one. `ConsoleMessage.cs` is one message to post: text, picture and buttons.
 - `DiscordHost.cs` is the bot: the commands, the threads, the buttons, and who is playing where.
 - `MarkdownPosts.cs` cuts a Markdown document into messages, and `ChannelPoster.cs` posts them to a channel.
 - `PlayerSeat.cs` is one player's place: their session, where it is played, and the buttons that can still be pressed.

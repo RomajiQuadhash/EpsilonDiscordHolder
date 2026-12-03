@@ -20,7 +20,7 @@ namespace DiscordHolder
         /// </summary>
         private static readonly TimeSpan Quiet = TimeSpan.FromMilliseconds(350);
         private readonly Process process;
-        private readonly Func<string, IReadOnlyList<ConsoleButton>, Task> post;
+        private readonly Func<ConsoleMessage, Task> post;
         private readonly TimeSpan idleLimit;
         /// <summary>
         /// What the program has printed and hasn't been handed on yet. Also the lock for lastOutput and lastInput.
@@ -46,7 +46,7 @@ namespace DiscordHolder
                 }
             }
         }
-        private ConsoleSession(Process process, Func<string, IReadOnlyList<ConsoleButton>, Task> post, TimeSpan idleLimit)
+        private ConsoleSession(Process process, Func<ConsoleMessage, Task> post, TimeSpan idleLimit)
         {
             this.process = process;
             this.post = post;
@@ -56,11 +56,12 @@ namespace DiscordHolder
         /// <summary>
         /// Starts the program.
         /// </summary>
-        /// <param name="post">Called with each message of output, already cut and fenced for Discord, one at a time and in order.
+        /// <param name="post">Called with each message of output, one at a time and in order: its text, already cut and fenced for Discord,
+        /// and a picture to go under it where the program printed one.
         /// With it come the buttons the program offers for its next line of input: with the last message of what it printed, and none with the others.
-        /// The message is empty if the program printed buttons and nothing else</param>
+        /// The text is empty if the program printed a picture or buttons with no text before them</param>
         /// <exception cref="System.ComponentModel.Win32Exception">If the program can't be started</exception>
-        public static ConsoleSession Start(HolderSettings settings, Func<string, IReadOnlyList<ConsoleButton>, Task> post)
+        public static ConsoleSession Start(HolderSettings settings, Func<ConsoleMessage, Task> post)
         {
             ProcessStartInfo info = new()
             {
@@ -145,15 +146,9 @@ namespace DiscordHolder
                 {
                     try
                     {
-                        string shown = ButtonLine.Extract(text, out IReadOnlyList<ConsoleButton> buttons);
-                        List<string> messages = [.. OutputChunker.Split(shown)];
-                        if (messages.Count == 0 && buttons.Count > 0)
+                        foreach (ConsoleMessage message in Messages(text))
                         {
-                            messages.Add("");
-                        }
-                        for (int i = 0; i < messages.Count; i++)
-                        {
-                            await post(messages[i], i == messages.Count - 1 ? buttons : []);
+                            await post(message);
                         }
                     }
                     catch (Exception e)
@@ -191,6 +186,57 @@ namespace DiscordHolder
             process.Dispose();
         }
         /// <summary>
+        /// The messages a piece of output becomes, in order. A picture goes under the text printed before it, in the same message,
+        /// and what was printed after it starts a new one. The buttons go under the last.
+        /// </summary>
+        private static List<ConsoleMessage> Messages(string output)
+        {
+            string shown = ButtonLine.Extract(output, out IReadOnlyList<ConsoleButton> buttons);
+            List<ConsoleMessage> messages = [];
+            foreach ((string? text, IReadOnlyList<string>? picture) in PictureBlock.Split(shown))
+            {
+                if (picture is null)
+                {
+                    messages.AddRange(OutputChunker.Split(text!).Select(part => new ConsoleMessage(part, null, [])));
+                    continue;
+                }
+                byte[]? image = null;
+                try
+                {
+                    image = AnsiPicture.Draw(picture);
+                }
+                catch (Exception e)
+                {
+                    Console.WriteLine($"A picture couldn't be drawn, so it was posted as text: {e.Message}");
+                }
+                if (image is null)
+                {
+                    //Nothing in it to draw, which leaves no text either, or it couldn't be drawn, and the lines are still worth reading
+                    messages.AddRange(OutputChunker.Split(AnsiPicture.Plain(picture)).Select(part => new ConsoleMessage(part, null, [])));
+                }
+                else if (messages.Count > 0 && messages[^1].Picture is null)
+                {
+                    messages[^1] = messages[^1] with { Picture = image };
+                }
+                else
+                {
+                    messages.Add(new ConsoleMessage("", image, []));
+                }
+            }
+            if (buttons.Count > 0)
+            {
+                if (messages.Count == 0)
+                {
+                    messages.Add(new ConsoleMessage("", null, buttons));
+                }
+                else
+                {
+                    messages[^1] = messages[^1] with { Buttons = buttons };
+                }
+            }
+            return messages;
+        }
+        /// <summary>
         /// Reads one of the program's streams into pending until it closes. By characters and not lines, so a prompt with no line break arrives.
         /// </summary>
         private async Task PumpAsync(StreamReader reader)
@@ -215,6 +261,7 @@ namespace DiscordHolder
         /// <summary>
         /// Takes the output that is ready to hand on: all of it once the program has gone quiet or ended,
         /// or the whole lines of it while it is still printing and a message's worth has built up.
+        /// A picture the program hasn't finished printing is left, with what follows it, until it has.
         /// </summary>
         /// <returns>The text, or null if nothing is ready</returns>
         private string? Take(bool ended)
@@ -241,7 +288,16 @@ namespace DiscordHolder
                     }
                 }
                 string text = pending.ToString(0, take);
-                pending.Remove(0, take);
+                if (!ended && PictureBlock.UnfinishedStart(text) is int unfinished and >= 0)
+                {
+                    //A picture is drawn from all of its lines, so one that is still being printed waits for the rest
+                    if (unfinished == 0)
+                    {
+                        return null;
+                    }
+                    text = text[..unfinished];
+                }
+                pending.Remove(0, text.Length);
                 return text;
             }
         }

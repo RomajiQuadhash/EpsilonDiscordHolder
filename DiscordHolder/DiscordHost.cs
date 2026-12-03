@@ -30,6 +30,10 @@ namespace DiscordHolder
         /// Sent as the text of a message that is only buttons, so the message is never empty. A space that takes no room.
         /// </summary>
         private const string NoText = "\u200b";
+        /// <summary>
+        /// What a picture is called as a file. Discord shows it as an image because of how the name ends.
+        /// </summary>
+        private const string PictureFileName = "picture.png";
         private readonly DiscordSocketClient client = new(new DiscordSocketConfig
         {
             GatewayIntents = GatewayIntents.Guilds | GatewayIntents.GuildMessages | GatewayIntents.DirectMessages | GatewayIntents.MessageContent,
@@ -208,7 +212,7 @@ namespace DiscordHolder
             ConsoleSession session;
             try
             {
-                session = ConsoleSession.Start(settings, (text, buttons) => PostAsync(seat, text, buttons));
+                session = ConsoleSession.Start(settings, message => PostAsync(seat, message));
                 seat.Session = session;
             }
             catch (Exception e)
@@ -381,13 +385,14 @@ namespace DiscordHolder
             return Task.CompletedTask;
         }
         /// <summary>
-        /// Posts a message of a session's output, with the buttons the program offers under it.
+        /// Posts a message of a session's output, with its picture under the text and the buttons the program offers under that.
         /// </summary>
-        private async Task PostAsync(PlayerSeat seat, string text, IReadOnlyList<ConsoleButton> buttons)
+        private async Task PostAsync(PlayerSeat seat, ConsoleMessage message)
         {
+            (string text, byte[]? picture, IReadOnlyList<ConsoleButton> buttons) = message;
             if (buttons.Count == 0)
             {
-                await seat.Channel.SendMessageAsync(text, allowedMentions: AllowedMentions.None);
+                await SendAsync(seat.Channel, text, picture, null);
                 return;
             }
             //New buttons mean a new question, so any still up from the one before are done with
@@ -396,13 +401,27 @@ namespace DiscordHolder
             //More than one message holds go under messages of their own, in the same order
             foreach (ConsoleButton[] group in buttons.Chunk(ButtonsInMessage))
             {
-                string content = posted.Count == 0 && text.Length > 0 ? text : NoText;
-                posted.Add((await seat.Channel.SendMessageAsync(content, components: Components(group, null), allowedMentions: AllowedMentions.None), group));
+                //The text and the picture go with the first, and a message has to have something in it besides buttons
+                bool first = posted.Count == 0;
+                string content = first && text.Length > 0 ? text : first && picture is not null ? "" : NoText;
+                posted.Add((await SendAsync(seat.Channel, content, first ? picture : null, Components(group, null)), group));
             }
             lock (sessions)
             {
                 seat.Live = posted;
             }
+        }
+        /// <summary>
+        /// Sends one message: text, with a picture under it if there is one, and buttons under that if there are any.
+        /// </summary>
+        private static async Task<IUserMessage> SendAsync(IMessageChannel channel, string text, byte[]? picture, MessageComponent? components)
+        {
+            if (picture is null)
+            {
+                return await channel.SendMessageAsync(text, components: components, allowedMentions: AllowedMentions.None);
+            }
+            using MemoryStream file = new(picture);
+            return await channel.SendFileAsync(file, PictureFileName, text, components: components, allowedMentions: AllowedMentions.None);
         }
         /// <summary>
         /// Types a pressed button's line into its session, and shows on the message which one was pressed.

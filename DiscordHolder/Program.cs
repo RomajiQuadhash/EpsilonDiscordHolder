@@ -189,18 +189,29 @@
         /// <summary>
         /// Plays one session in this terminal: what is typed here goes to the program, and each message it would post is printed,
         /// with the buttons that would be under it listed as what each says and the line it sends.
+        /// A picture is saved as a file in the temporary folder, and where it is is printed.
         /// </summary>
         static async Task<int> RunLocalAsync(HolderSettings settings)
         {
             ConsoleSession session;
             try
             {
-                session = ConsoleSession.Start(settings, (message, buttons) =>
+                int pictures = 0;
+                session = ConsoleSession.Start(settings, message =>
                 {
-                    Console.WriteLine(message);
-                    if (buttons.Count > 0)
+                    Console.WriteLine(message.Text);
+                    if (message.Picture is byte[] picture)
                     {
-                        Console.WriteLine($"(buttons: {string.Join("  ", buttons.Select(button => $"{button.Name} = {button.Key}"))})");
+                        //A terminal can't show it, so it is saved where it can be opened and looked at
+                        string folder = Path.Combine(Path.GetTempPath(), "DiscordHolder");
+                        Directory.CreateDirectory(folder);
+                        string file = Path.Combine(folder, $"picture-{++pictures}.png");
+                        File.WriteAllBytes(file, picture);
+                        Console.WriteLine($"(picture: {file})");
+                    }
+                    if (message.Buttons.Count > 0)
+                    {
+                        Console.WriteLine($"(buttons: {string.Join("  ", message.Buttons.Select(button => $"{button.Name} = {button.Key}"))})");
                     }
                     return Task.CompletedTask;
                 });
