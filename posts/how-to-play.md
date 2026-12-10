@@ -49,8 +49,9 @@ Every time is how long from now. A prediction assumes every hit lands and nobody
 - `+` a status or stat change began, and `-` it ended
 
 ## Lanes
-Press **Timeline** on your turn to see them once, or switch them on under **Options** at the menu to see them every turn. Each fighter gets a line, drawn like a subway map: the stops are the moments where something happens, and above them is how far away each is (0 is now, then 4, 10).
-- At a stop: `>` a turn, `*` a hit, `S` Staggered, `B` Broken, `X` knocked out, `^` back up. Several at once go together in `[ ]`.
-- Damage running on a fighter is drawn above its line as `/===\`, and one that overlaps it below as `\===/`.
+Press **Timeline** on your turn to see them once, or switch them on under **Options** at the menu to see them every turn. Each fighter gets a line, drawn like a subway map: the stops are the moments where something happens, and above them is how far away each is (now, then 4, 10).
+- At a stop, in a box: `>` a turn, `*` a hit, `S` Staggered, `B` Broken, `X` knocked out, `^` back up. Several at once share a box.
+- Damage running on a fighter is a red bar above its line, and one that overlaps it is below the line.
+- A yellow band behind the line is a Staggered Guard, and a red band a Broken one. The line is dashed while the fighter is down.
 
-Two brackets one over the other is how a Guard Break looks coming. It is the quickest way to see whether two attacks will overlap.
+A bar above the line and another below it is how a Guard Break looks coming. It is the quickest way to see whether two attacks will overlap.

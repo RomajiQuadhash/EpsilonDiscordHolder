@@ -2,7 +2,7 @@
 
 A Discord bot that holds a console program up to Discord. A player types `/play`, the bot starts the program for them in a thread of their own, posts what it prints, and types each message they send into it.
 
-It was made so friends can try the [EpsilonCombatEngine](https://github.com/RomajiQuadhash/EpsilonCombatEngine)'s TestMachine without installing anything. It is its own repository because it is not part of the engine: it only starts the built program and passes text, so it never needs to change when the engine does. What it runs is in `holder.json`.
+It was made so friends can try the [EpsilonCombatEngine](https://github.com/RomajiQuadhash/EpsilonCombatEngine)'s TestMachine without installing anything. It is its own repository because it is not part of the engine: it only starts the built program, passes text, and draws the pictures the program asks for, so it doesn't need to change when the engine's fights, scenarios or rules do. What it runs is in `holder.json`.
 
 ## How it plays
 
@@ -83,7 +83,7 @@ Start each in its own terminal: `dotnet run --project DiscordHolder -c Release` 
 | key | what it is |
 | --- | --- |
 | `command` | The program each session runs. A relative path is from the folder `holder.json` is in. |
-| `arguments` | What it is started with, one per entry. Players can't change them. `["--discord"]` has TestMachine offer buttons (below). `["--discord", "--exact"]` would also start it showing exact fractions. |
+| `arguments` | What it is started with, one per entry. Players can't change them. `--discord` has TestMachine offer buttons and pictures (below), and `--describe` has it list its timeline for the bot to draw. `["--discord", "--describe", "--exact"]` would also start it showing exact fractions. |
 | `workingDirectory` | Where it is started. Left out, it is the program's own folder. |
 | `maxSessions` | How many can run at once. |
 | `idleMinutes` | How long a session can go untouched before it is stopped. |
@@ -124,11 +124,46 @@ The bot draws those lines as a terminal would show them, light Consolas on a dar
 
 - **Colors are ANSI escape codes in the text**, the ones a terminal understands: `ESC[0m` for none, 30 to 37 and 90 to 97 for the characters, 40 to 47 and 100 to 107 for what is behind them. Other escape codes are dropped.
 - **Space that every line starts with is left off**, and so are blank lines at the top and bottom.
-- **`ansi` is the kind of picture, and the only one so far.** A block of a kind the bot doesn't know is posted as text, markers and all. `Plan Pictures.md` says what another kind, such as a chart drawn as shapes, would take.
+- **`ansi` is the kind of picture.** The other kind is `lanes`, below. A block of a kind the bot doesn't know is posted as text, markers and all.
 - **A picture that can't be drawn is posted as text**, without its color codes, and the reason is written in the bot's terminal.
 - **With `--local`, each picture is saved as a file** in the temporary folder and its path is printed, since a terminal can't show it.
 
-TestMachine does this for its timeline when it is started with `--discord`. `TestMachine/Discord.md` in the engine's repository says where.
+TestMachine does this for its timeline when it is started with `--discord` and without `--describe`. `TestMachine/Discord.md` in the engine's repository says where.
+
+### Lane charts
+
+The other kind of picture is `lanes`: not text to be shown as it is, but a list of what is on a chart, which the bot lays out and draws. A lane is a line with a name, time runs left to right from now, and things are on a lane at moments or over stretches:
+
+```
+[image:lanes]
+lane Ana
+  mark 18 X
+  faint 18..
+lane Brute
+  mark 2 S
+  band 2..13 yellow
+  bar 2..12 red
+[/image]
+```
+
+| line | what is drawn |
+| --- | --- |
+| `lane Brute` | A lane with that name. The lines after it, until the next `lane`, are on it. |
+| `mark 2 S` | `S` in a box on the lane, 2 from now. Marks at the same moment on a lane share a box, in the order listed. A color can follow. |
+| `band 2..13 yellow` | That color behind the lane, from 2 to 13. |
+| `tint 5..9 cyan` | The lane's own line in that color. |
+| `faint 18..` | The lane's line dashed and dim. |
+| `bar 2..12 red` | A long flat shape beside the lane, above it, or below it when it overlaps one already above. Its ends slant, with the longer side toward the lane, so it isn't taken for a band. With `cut` after the color (`bar 2..18 red cut`) it was cut short, and ends in an X: four points around a gap shaped like one. Any other word there is written at its end as a mark. |
+
+- **A moment is how far away it is**, a number, with 0 for now. Above the lanes the bot writes each one, and `now` for 0.
+- **A stretch is `from..to`.** With nothing before the dots it began before now, and with nothing after them it has no end that is known. Both run to the edge of the chart.
+- **The colors are** `red`, `yellow`, `green`, `cyan`, `blue`, `magenta`, `white` and `gray`. Any other name is drawn in white.
+- **The chart is to scale**, with one scale for the whole picture, and one long wait is never drawn longer than about half the chart. Stops that don't fit are left off the far end, and `...` says so.
+- **Stops very close together are moved apart only as far as the times above them need to be read.** The times go in two rows. If one fits in neither, or the line down from one in the top row would run into a time in the bottom row, the nearest stops are drawn a little further apart, and again, until they can be read. The remarks in `LanePicture.cs` have the rules.
+- **The bot doesn't know what a mark or a color stands for.** The program writes its own key after the list, as text.
+- **A list with a line the bot can't read is posted as text**, as it is, and the reason is written in the bot's terminal.
+
+TestMachine lists its timeline this way when it is started with `--describe`, with or without the bot, and `holder.json` starts it so. Taking `--describe` out of `arguments` goes back to a picture of the chart TestMachine draws in characters.
 
 ## Posting a document to a channel
 
@@ -144,6 +179,12 @@ Then post it, to the channel with that name in the bot's server:
 
 ```
 dotnet run --project DiscordHolder -- --post ..\EpsilonCombatEngine\scenario\Difficulty.md --channel difficulty
+```
+
+The players' instructions are `posts/how-to-play.md` in this repository, and they go in the channel `how-to-play`. After changing them, post the new copy in place of the old:
+
+```
+dotnet run --project DiscordHolder -- --post posts\how-to-play.md --channel how-to-play --replace
 ```
 
 - **It can be run while the bot is up.** It uses the bot's token but not its connection, so the two don't get in each other's way.
@@ -170,7 +211,7 @@ A player's text only ever goes to the program's input, one line per message, and
 - `ConsoleSession.cs` is one run of the program: it gathers output until the program goes quiet, makes messages of it, and types lines in. It knows nothing of Discord.
 - `OutputChunker.cs` cuts output into messages.
 - `ButtonLine.cs` finds the button lines in output, and `ConsoleButton.cs` is one button.
-- `PictureBlock.cs` finds the pictures in output, and `AnsiPicture.cs` draws one. `ConsoleMessage.cs` is one message to post: text, picture and buttons.
+- `PictureBlock.cs` finds the pictures in output. `AnsiPicture.cs` draws one that is terminal text. `LaneList.cs` reads one that is a lane chart, and `LanePicture.cs` lays it out and draws it. `ConsoleMessage.cs` is one message to post: text, picture and buttons.
 - `DiscordHost.cs` is the bot: the commands, the threads, the buttons, and who is playing where.
 - `MarkdownPosts.cs` cuts a Markdown document into messages, and `ChannelPoster.cs` posts them to a channel.
 - `PlayerSeat.cs` is one player's place: their session, where it is played, and the buttons that can still be pressed.

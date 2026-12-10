@@ -193,7 +193,7 @@ namespace DiscordHolder
         {
             string shown = ButtonLine.Extract(output, out IReadOnlyList<ConsoleButton> buttons);
             List<ConsoleMessage> messages = [];
-            foreach ((string? text, IReadOnlyList<string>? picture) in PictureBlock.Split(shown))
+            foreach ((string? text, string? kind, IReadOnlyList<string>? picture) in PictureBlock.Split(shown))
             {
                 if (picture is null)
                 {
@@ -203,7 +203,7 @@ namespace DiscordHolder
                 byte[]? image = null;
                 try
                 {
-                    image = AnsiPicture.Draw(picture);
+                    image = kind == PictureBlock.Lanes ? LanePicture.Draw(LaneList.Read(picture)) : AnsiPicture.Draw(picture);
                 }
                 catch (Exception e)
                 {

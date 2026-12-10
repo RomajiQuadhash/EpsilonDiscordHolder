@@ -5,7 +5,9 @@
   // Given to the program as they are. Players can't change them. With no path, TestMachine shows its menu.
   // --discord has it write a line of buttons before each question, which the bot puts under its messages,
   // and not write the player's line back at them.
-  "arguments": ["--discord"],
+  // --describe has it list what is on the timeline, for the bot to draw as a lane chart. Without it, TestMachine draws
+  // the timeline itself in characters, and the bot posts a picture of those.
+  "arguments": ["--discord", "--describe"],
   // Each session is a process on this machine, so this many at most.
   "maxSessions": 8,
   // A session nobody has typed in for this long is stopped.
