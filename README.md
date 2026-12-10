@@ -181,6 +181,12 @@ Then post it, to the channel with that name in the bot's server:
 dotnet run --project DiscordHolder -- --post ..\EpsilonCombatEngine\scenario\Difficulty.md --channel difficulty
 ```
 
+The players' instructions are `posts/how-to-play.md` in this repository, and they go in the channel `how-to-play`. After changing them, post the new copy in place of the old:
+
+```
+dotnet run --project DiscordHolder -- --post posts\how-to-play.md --channel how-to-play --replace
+```
+
 - **It can be run while the bot is up.** It uses the bot's token but not its connection, so the two don't get in each other's way.
 - **`--replace` posts a newer version in place of the old.** It first deletes the messages the bot posted in that channel before, looking back 100 messages, and nobody else's. Without it the new copy goes under the old one.
 - **Discord shows most Markdown as it is**, so headings, bold, lists and code are untouched. It has no tables, so a table becomes a list: one item for each row, cells separated by dots, a cell that is only a number given its column's heading (`Rank 4`), and the first other cell made bold.
