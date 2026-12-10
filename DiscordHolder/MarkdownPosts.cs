@@ -8,7 +8,7 @@ namespace DiscordHolder
     /// and the text is cut into messages short enough to send.
     /// </summary>
     /// <remarks>Claude written, Romaji approved</remarks>
-    internal static class MarkdownPosts
+    internal static partial class MarkdownPosts
     {
         /// <summary>
         /// The most text in one message. Discord refuses one over 2000 characters, and this leaves a little room.
@@ -17,7 +17,8 @@ namespace DiscordHolder
         /// <summary>
         /// The row under a table's headings, made of dashes, bars and colons: |---|:--|
         /// </summary>
-        private static readonly Regex TableRule = new(@"^\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?$", RegexOptions.Compiled);
+        [GeneratedRegex(@"^\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?$", RegexOptions.Compiled)]
+        private static partial Regex TableRule();
         /// <summary>
         /// The messages a document becomes, in order. A new message starts at each heading of the top two levels (# and ##), so a section can be linked to and read by itself,
         /// and wherever the next paragraph wouldn't fit. A paragraph or list too long for one message is cut between its lines.
@@ -98,7 +99,7 @@ namespace DiscordHolder
             List<string> result = [];
             for (int i = 0; i < lines.Count; i++)
             {
-                if (!(lines[i].StartsWith('|') && i + 1 < lines.Count && TableRule.IsMatch(lines[i + 1])))
+                if (!(lines[i].StartsWith('|') && i + 1 < lines.Count && TableRule().IsMatch(lines[i + 1])))
                 {
                     result.Add(lines[i]);
                     continue;

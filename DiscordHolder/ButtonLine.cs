@@ -11,13 +11,16 @@ namespace DiscordHolder
     /// Any program can write the same lines. One that doesn't is posted as before, since no ordinary line looks like this.
     /// Claude written, Romaji approved
     /// </remarks>
-    internal static class ButtonLine
+    internal static partial class ButtonLine
     {
         /// <summary>
         /// A whole line of buttons. Neither a name nor a key holds [, ] or |, so nothing else can be taken for one.
         /// </summary>
-        private static readonly Regex Whole = new(@"^(\[[^\[\]|]+\|[^\[\]|]+\])( \[[^\[\]|]+\|[^\[\]|]+\])*$", RegexOptions.Compiled);
-        private static readonly Regex One = new(@"\[([^\[\]|]+)\|([^\[\]|]+)\]", RegexOptions.Compiled);
+        [GeneratedRegex(@"^(\[[^\[\]|]+\|[^\[\]|]+\])( \[[^\[\]|]+\|[^\[\]|]+\])*$", RegexOptions.Compiled)]
+        private static partial Regex Whole();
+
+        [GeneratedRegex(@"\[([^\[\]|]+)\|([^\[\]|]+)\]", RegexOptions.Compiled)]
+        private static partial Regex One();
         /// <summary>
         /// Takes the button lines out of a piece of output.
         /// </summary>
@@ -29,9 +32,9 @@ namespace DiscordHolder
             List<string> kept = [];
             foreach (string line in text.Replace("\r\n", "\n").Split('\n'))
             {
-                if (Whole.IsMatch(line))
+                if (Whole().IsMatch(line))
                 {
-                    buttons = [.. One.Matches(line).Select(match => new ConsoleButton(match.Groups[1].Value.Trim(), match.Groups[2].Value.Trim()))];
+                    buttons = [.. One().Matches(line).Select(match => new ConsoleButton(match.Groups[1].Value.Trim(), match.Groups[2].Value.Trim()))];
                 }
                 else
                 {
