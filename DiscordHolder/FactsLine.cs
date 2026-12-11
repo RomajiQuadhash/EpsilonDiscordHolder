@@ -41,9 +41,9 @@ namespace DiscordHolder
                             kept.Add("Survey can't be given, notify admin");
                             continue;
                         }
-                        if (versionProp.GetInt32() != LogRecord.FactsVersion)
+                        if (versionProp.GetInt32() != LogRecord.CurrentFactsVersion)
                         {
-                            Console.WriteLine($"Facts version {versionProp.GetInt32()} but this only supports {LogRecord.FactsVersion}. JSON: {rawFacts}");
+                            Console.WriteLine($"Facts version {versionProp.GetInt32()} but this only supports {LogRecord.CurrentFactsVersion}. JSON: {rawFacts}");
                             kept.Add("Discord bot needs to be updated, notify admin");
                             continue;
                         }

@@ -13,7 +13,10 @@ namespace DiscordHolder
     /// <remarks>Update this after the LogRecord in Epsilon Combat Engine, to be identical except for the namespace and the description here</remarks>
     internal record LogRecord
     {
-        static public int FactsVersion = 1;
+        public const int CurrentFactsVersion = 1;
+#pragma warning disable CA1822 // Mark members as static (Used for Serializing)
+        public int FactsVersion => CurrentFactsVersion;
+#pragma warning restore CA1822 // Mark members as static
         /// <summary>
         /// File name of the scenario, or null if it was a battle with no scenario.
         /// </summary>
