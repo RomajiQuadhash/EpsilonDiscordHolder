@@ -122,7 +122,7 @@ namespace DiscordHolder
             {
                 Question.Fun => "How fun was that fight? \n[1|1] [2|2] [3|3] [4|4] [5|5] [Skip|.]",
                 Question.Clarity => "How clear was it what was happening and what to do? \n[1|1] [2|2] [3|3] [4|4] [5|5] [Skip|.]",
-                Question.PlayAgain => "Would you play this scenario again? \n[Yes|y] [Maybe|m] [No|n]",
+                Question.PlayAgain => "Would you play this scenario again? \n[Yes|y] [Maybe|m] [No|n] [Skip|.]",
                 Question.Confusing => "What was the most confusing moment? Type a sentence, or skip. \n[Skip|.]",
                 Question.Exciting => "What was the most exciting moment? Type a sentence, or skip. \n[Skip|.]",
                 _ => ""
