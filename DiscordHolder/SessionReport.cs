@@ -33,7 +33,7 @@ namespace DiscordHolder
         string Server,                        // the actual server name.
         string Cohort,
         int TimePlaying,                      // As in, how many times has this user had a session complete.
-        int AttemptNumber,                    // What attempt is it at this scenario, in this play session (have they been trying it over and over?)
+        int AttemptNumber,                    // What attempt is it at this scenario, across all time
         DateTimeOffset BotStartedAt,
         DateTimeOffset FactsReceivedAt,
         DateTimeOffset? SurveyAnsweredAt,
