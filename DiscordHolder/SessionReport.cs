@@ -30,7 +30,7 @@ namespace DiscordHolder
         ulong PlayerId,                       // Discord numeric id — the file name
         string Username,
         string? DisplayName,
-        string Server,                        // "lounge" / "longterm"
+        string Server,                        // the actual server name.
         string Cohort,
         int TimePlaying,                      // As in, how many times has this user had a session complete.
         int AttemptNumber,                    // What attempt is it at this scenario, in this play session (have they been trying it over and over?)
