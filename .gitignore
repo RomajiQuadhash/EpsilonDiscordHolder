@@ -9,3 +9,5 @@ obj/
 
 # Token files: holder.env for holder.json, and so on. A token is the bot's password, so none is ever committed
 *.env
+
+/data/

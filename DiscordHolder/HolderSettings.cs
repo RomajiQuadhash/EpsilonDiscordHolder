@@ -14,7 +14,7 @@ namespace DiscordHolder
         /// </summary>
         public const string FileName = "holder.json";
 
-        public string DataDirectory = Path.Combine(AppContext.BaseDirectory, "data");
+        public string DataDirectory = Path.Combine(GetRepoRoot(), "data");
         /// <summary>
         /// The program to start for each session. A relative path is taken from the folder the settings file is in.
         /// </summary>
@@ -105,6 +105,29 @@ namespace DiscordHolder
                 ? (Path.IsPathFullyQualified(settings.Command) ? Path.GetDirectoryName(settings.Command) : folder)
                 : Path.GetFullPath(settings.WorkingDirectory, folder);
             return settings;
+        }
+        /// <summary>
+        /// Locates the repository root directory.
+        /// </summary>
+        /// <remarks>The search starts from the application base directory and walks up through its parent
+        /// directories.</remarks>
+        /// <returns>The directory containing a README.md file or a <c>.git</c> folder; otherwise, the application base directory.</returns>
+        public static string GetRepoRoot()
+        {
+            string? dir = AppContext.BaseDirectory;
+            while (dir is not null)
+            {
+                // Look for a marker that means "this is the repo root". 
+                // Checking for the readme file or the .git folder are the most reliable.
+                if (Directory.GetFiles(dir, "README.md").Length > 0 || Directory.Exists(Path.Combine(dir, ".git")))
+                {
+                    return dir;
+                }
+                dir = Path.GetDirectoryName(dir);
+            }
+
+            // Fallback if it can't find the root (e.g., published as a standalone exe)
+            return AppContext.BaseDirectory;
         }
     }
 }
