@@ -7,7 +7,7 @@
   // and not write the player's line back at them.
   // --describe has it list what is on the timeline, for the bot to draw as a lane chart. Without it, TestMachine draws
   // the timeline itself in characters, and the bot posts a picture of those.
-  "arguments": ["--discord", "--describe"],
+  "arguments": ["--discord", "--describe","--log"],
   // Each session is a process on this machine, so this many at most.
   "maxSessions": 8,
   // A session nobody has typed in for this long is stopped.
