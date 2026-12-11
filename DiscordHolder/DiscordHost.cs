@@ -378,6 +378,10 @@ namespace DiscordHolder
             string line = message.Content.Split('\n')[0].Trim();
             if (seat?.Session is ConsoleSession session && line.Length > 0)
             {
+                if (session.Survey is not null)
+                {
+                    line = message.Content.Trim().ReplaceLineEndings(" [n] ");
+                }
                 session.Send(line);
                 //The question has been answered by typing, so its buttons go. Not waited for: it is only tidying
                 _ = RetireAsync(TakeLive(seat));

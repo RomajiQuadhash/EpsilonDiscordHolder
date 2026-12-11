@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text;
+using static System.Net.Mime.MediaTypeNames;
 
 namespace DiscordHolder
 {
@@ -46,11 +47,20 @@ namespace DiscordHolder
                 }
             }
         }
-        private ConsoleSession(Process process, Func<ConsoleMessage, Task> post, TimeSpan idleLimit)
+        /// <summary>
+        /// The currently pending survey
+        /// </summary>
+        public Survey? Survey { get; set; }
+        /// <summary>
+        /// Callback when the survey completes
+        /// </summary>
+        private readonly Func<LogRecord, SurveyResult, Task>? onComplete;
+        private ConsoleSession(Process process, Func<ConsoleMessage, Task> post, TimeSpan idleLimit, Func<LogRecord, SurveyResult, Task>? onComplete)
         {
             this.process = process;
             this.post = post;
             this.idleLimit = idleLimit;
+            this.onComplete = onComplete;
             Completion = RunAsync();
         }
         /// <summary>
@@ -60,8 +70,10 @@ namespace DiscordHolder
         /// and a picture to go under it where the program printed one.
         /// With it come the buttons the program offers for its next line of input: with the last message of what it printed, and none with the others.
         /// The text is empty if the program printed a picture or buttons with no text before them</param>
+        /// <param name="onComplete">Callback run when a scenario completes</param>
         /// <exception cref="System.ComponentModel.Win32Exception">If the program can't be started</exception>
-        public static ConsoleSession Start(HolderSettings settings, Func<ConsoleMessage, Task> post)
+        public static ConsoleSession Start(HolderSettings settings, Func<ConsoleMessage, Task> post,
+                                   Func<LogRecord, SurveyResult, Task>? onComplete = null)
         {
             ProcessStartInfo info = new()
             {
@@ -82,7 +94,7 @@ namespace DiscordHolder
                 info.ArgumentList.Add(argument);
             }
             Process process = Process.Start(info) ?? throw new InvalidOperationException($"{settings.Command} didn't start.");
-            return new ConsoleSession(process, post, TimeSpan.FromMinutes(settings.IdleMinutes));
+            return new ConsoleSession(process, post, TimeSpan.FromMinutes(settings.IdleMinutes), onComplete);
         }
         /// <summary>
         /// Types a line into the program. Does nothing if it has already ended.
@@ -92,6 +104,11 @@ namespace DiscordHolder
             lock (pending)
             {
                 lastInput = DateTime.UtcNow;
+            }
+            if (Survey is { } survey)
+            {
+                survey.Send(line);
+                return;
             }
             try
             {
@@ -141,14 +158,34 @@ namespace DiscordHolder
             while (true)
             {
                 bool ended = readers.IsCompleted;
+
+                //Check for the survey
+                if (Survey is not null)
+                {
+                    if (ended)
+                    {
+                        await Survey.AbandonAsync();   // flush partial, write report before the seat is freed
+                        break;
+                    }
+                    await Task.Delay(100);             // hold: no Take, no post; pending accumulates
+                    continue;
+                }
+
+                //Now run the normal one
                 string? text = Take(ended);
                 if (text is not null)
                 {
                     try
                     {
-                        foreach (ConsoleMessage message in Messages(text))
+                        var messages = Messages(text, out LogRecord? log);
+                        foreach (ConsoleMessage message in messages)
                         {
                             await post(message);
+                        }
+                        if (log is not null)
+                        {
+                            Survey = new(log, this);
+                            _ = Survey.StartAsync();
                         }
                     }
                     catch (Exception e)
@@ -189,9 +226,11 @@ namespace DiscordHolder
         /// The messages a piece of output becomes, in order. A picture goes under the text printed before it, in the same message,
         /// and what was printed after it starts a new one. The buttons go under the last.
         /// </summary>
-        private static List<ConsoleMessage> Messages(string output)
+        /// <param name="log">What log record exists from this message.</param>
+        private static List<ConsoleMessage> Messages(string output, out LogRecord? log)
         {
             string shown = ButtonLine.Extract(output, out IReadOnlyList<ConsoleButton> buttons);
+            shown = FactsLine.Extract(shown, out log);
             List<ConsoleMessage> messages = [];
             foreach ((string? text, string? kind, IReadOnlyList<string>? picture) in PictureBlock.Split(shown))
             {
@@ -301,5 +340,38 @@ namespace DiscordHolder
                 return text;
             }
         }
+        #region Survey mode
+        /// <summary>
+        /// Called by the survey once it has its result. Clears survey mode, gives the process a fresh idle window,
+        /// and hands the record and result to whoever writes the session report. Then the output the program
+        /// printed while the survey was open is posted.
+        /// </summary>
+        /// <param name="record">The facts of the fight the survey was about</param>
+        /// <param name="result">What the player answered, or all nulls if they skipped everything</param>
+        internal async Task EndSurveyAsync(LogRecord record, SurveyResult result)
+        {
+            if (Survey is null)
+            {
+                return;   // already ended, or never started
+            }
+            Survey = null;
+            lock (pending)
+            {
+                lastInput = DateTime.UtcNow;   // the process gets a full idle window from now
+            }
+            if (onComplete is not null)
+            {
+                await onComplete(record, result);   // DiscordHost builds and writes the SessionReport here
+            }
+            // The held output (including the menu's button line) now posts normally, because survey is null
+        }
+        public async Task SurveyPost(string prompt)
+        {
+            foreach (ConsoleMessage message in Messages(prompt, out LogRecord? _))
+            {
+                await post(message);
+            }
+        }
+        #endregion
     }
 }
