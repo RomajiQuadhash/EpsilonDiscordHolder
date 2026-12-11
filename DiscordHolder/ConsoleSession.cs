@@ -55,6 +55,7 @@ namespace DiscordHolder
         /// Callback when the survey completes
         /// </summary>
         private readonly Func<LogRecord, SurveyResult, Task>? onComplete;
+        private readonly List<ConsoleButton> heldMenuButtons = [];
         private ConsoleSession(Process process, Func<ConsoleMessage, Task> post, TimeSpan idleLimit, Func<LogRecord, SurveyResult, Task>? onComplete)
         {
             this.process = process;
@@ -177,15 +178,25 @@ namespace DiscordHolder
                 {
                     try
                     {
-                        var messages = Messages(text, out LogRecord? log);
-                        if (log is not null)
+                        List<ConsoleMessage> messages = Messages(text, out LogRecord? log);
+                        bool startingSurvey = log is not null;
+                        
+                        foreach (ConsoleMessage message in messages)
+                        {
+                            if (startingSurvey && message.Buttons.Count>0)
+                            {
+                                heldMenuButtons.AddRange(message.Buttons);
+                                await post( message with { Buttons = [] });
+                            }
+                            else
+                            {
+                                await post(message);
+                            }
+                        }
+                        if (log is not null) //Would do "startingSurvey" if C# was able to tell that means log is not null.
                         {
                             Survey = new(log, this);
                             _ = Survey.StartAsync();
-                        }
-                        foreach (ConsoleMessage message in messages)
-                        {
-                            await post(message);
                         }
                     }
                     catch (Exception e)
@@ -367,7 +378,26 @@ namespace DiscordHolder
             {
                 lock (pending) { lastInput = DateTime.UtcNow; }
             }
-            // The held output (including the menu's button line) now posts normally, because survey is null
+            //Can we auto advance? If so, send it.
+            if (heldMenuButtons.Count==1)
+            {
+                try
+                {
+                    process.StandardInput.WriteLine(heldMenuButtons[0].Key);
+                    process.StandardInput.Flush();
+                }
+                catch (Exception e) when (e is IOException or InvalidOperationException)
+                {
+
+                    //The process ended already
+                }
+            }
+            //If there's somehow multiple buttons, ask the user.
+            if (heldMenuButtons.Count > 1)
+            {
+                await post(new ConsoleMessage("Select an option:", null, heldMenuButtons));
+            }
+            heldMenuButtons.Clear();
         }
         public async Task SurveyPost(string prompt)
         {
