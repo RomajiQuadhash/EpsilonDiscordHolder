@@ -1,5 +1,7 @@
 using Discord;
 using Discord.WebSocket;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace DiscordHolder
 {
@@ -209,10 +211,17 @@ namespace DiscordHolder
                 await channel.SendMessageAsync(settings.Intro, allowedMentions: AllowedMentions.None);
             }
             PlayerSeat seat = new(command.User.Id, channel);
+            SessionIdentity identity = new(
+                    PlayerId: command.User.Id,
+                    Username: (command.User as IGuildUser)?.Username ?? command.User.Username,
+                    DisplayName: (command.User as IGuildUser)?.DisplayName ?? command.User.GlobalName,
+                    Server: command.GuildId is ulong g ? client.GetGuild(g)?.Name ?? "Unknown server" : "Direct Message",
+                    Cohort: "Unset",
+                    BotStartedAt: DateTimeOffset.UtcNow);
             ConsoleSession session;
             try
             {
-                session = ConsoleSession.Start(settings, message => PostAsync(seat, message));
+                session = ConsoleSession.Start(settings, message => PostAsync(seat, message), onComplete: (facts, result) => SaveSessionAsync(identity, facts, result));
                 seat.Session = session;
             }
             catch (Exception e)
@@ -518,5 +527,103 @@ namespace DiscordHolder
             }
             return builder.Build();
         }
+        private async Task SaveSessionAsync(SessionIdentity identity, LogRecord facts, SurveyResult result)
+        {
+            try
+            {
+                string folder = settings.DataDirectory;
+                string path = Path.Combine(folder, $"{identity.PlayerId}.json");
+
+                // Read once: the array we append to doubles as the source for the attempt count.
+                JsonArray array = await ReadArrayAsync(path, identity.PlayerId);
+
+                int attempts = 0;
+                foreach (JsonNode? entry in array)
+                {
+                    if (entry is JsonObject obj
+                        && obj["Facts"] is JsonObject f
+                        && f["Scenario"]?.GetValue<string>() == facts.Scenario)
+                    {
+                        attempts++;
+                    }
+                }
+
+                SessionReport report = new(
+                    SessionId: Guid.NewGuid().ToString("N"),
+                    PlayerId: identity.PlayerId,
+                    Username: identity.Username,
+                    DisplayName: identity.DisplayName,
+                    Server: identity.Server,
+                    Cohort: identity.Cohort,
+                    ScenariosPlayed: array.Count, 
+                    AttemptNumber: attempts + 1,                     // all-time, this one included
+                    BotStartedAt: identity.BotStartedAt,
+                    FactsReceivedAt: DateTimeOffset.UtcNow,
+                    SurveyAnsweredAt: result.AnsweredAt,
+                    Facts: facts,
+                    Survey: result);
+
+                array.Add(JsonNode.Parse(report.ToJson()));
+
+                Directory.CreateDirectory(folder);
+                string temp = path + ".tmp";
+                await File.WriteAllTextAsync(temp,
+                    array.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+                File.Move(temp, path, overwrite: true);
+
+            }
+            catch (Exception e)
+            {
+                // A reporting failure must not block the player; the console is where it's looked into.
+                Console.WriteLine($"A session report couldn't be written for {identity.PlayerId} ({facts.Scenario}): {e}");
+            }
+        }
+        private static async Task<JsonArray> ReadArrayAsync(string path, ulong playerId)
+        {
+            if (!File.Exists(path))
+            {
+                return [];
+            }
+            try
+            {
+                string text = await File.ReadAllTextAsync(path);
+                if (string.IsNullOrWhiteSpace(text))
+                {
+                    return [];
+                }
+                return JsonNode.Parse(text)?.AsArray() ?? [];
+            }
+            catch (Exception e) when (e is JsonException or InvalidOperationException)
+            {
+                // Preserve what's there rather than silently discarding it.
+                string aside = $"{path}.corrupt-{DateTime.UtcNow:yyyyMMddTHHmmssZ}";
+                try
+                {
+                    File.Move(path, aside);
+                    Console.WriteLine($"A session file couldn't be read and was kept as {aside}: {e.Message}");
+                }
+                catch (Exception moveError)
+                {
+                    Console.WriteLine($"A session file couldn't be read or moved aside ({path}): {moveError.Message}");
+                }
+                return [];
+            }
+        }
+        /// <summary>
+        /// All the key parts of the player saved for later.
+        /// </summary>
+        /// <param name="PlayerId"></param>
+        /// <param name="Username"></param>
+        /// <param name="DisplayName"></param>
+        /// <param name="Server"></param>
+        /// <param name="Cohort"></param>
+        /// <param name="BotStartedAt"></param>
+        private sealed record SessionIdentity(
+            ulong PlayerId,
+            string Username,
+            string? DisplayName,
+            string Server,
+            string Cohort,
+            DateTimeOffset BotStartedAt);
     }
 }

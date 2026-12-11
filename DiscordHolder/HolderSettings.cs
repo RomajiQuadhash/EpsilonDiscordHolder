@@ -13,6 +13,8 @@ namespace DiscordHolder
         /// The name of the settings file looked for when no path is given.
         /// </summary>
         public const string FileName = "holder.json";
+
+        public string DataDirectory = Path.Combine(AppContext.BaseDirectory, "data");
         /// <summary>
         /// The program to start for each session. A relative path is taken from the folder the settings file is in.
         /// </summary>
