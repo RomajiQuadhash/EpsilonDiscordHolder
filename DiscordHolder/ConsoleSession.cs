@@ -178,14 +178,14 @@ namespace DiscordHolder
                     try
                     {
                         var messages = Messages(text, out LogRecord? log);
-                        foreach (ConsoleMessage message in messages)
-                        {
-                            await post(message);
-                        }
                         if (log is not null)
                         {
                             Survey = new(log, this);
                             _ = Survey.StartAsync();
+                        }
+                        foreach (ConsoleMessage message in messages)
+                        {
+                            await post(message);
                         }
                     }
                     catch (Exception e)
@@ -355,13 +355,17 @@ namespace DiscordHolder
                 return;   // already ended, or never started
             }
             Survey = null;
-            lock (pending)
+            try
             {
-                lastInput = DateTime.UtcNow;   // the process gets a full idle window from now
+                if (onComplete is not null) await onComplete(record, result); // DiscordHost builds and writes the SessionReport here
             }
-            if (onComplete is not null)
+            catch (Exception e)
             {
-                await onComplete(record, result);   // DiscordHost builds and writes the SessionReport here
+                Console.WriteLine($"A session report callback threw: {e}");
+            }
+            finally
+            {
+                lock (pending) { lastInput = DateTime.UtcNow; }
             }
             // The held output (including the menu's button line) now posts normally, because survey is null
         }
