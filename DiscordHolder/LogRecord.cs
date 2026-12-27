@@ -63,7 +63,7 @@ namespace DiscordHolder
         /// </summary>
         public int LanesUses { get; init; }
         /// <summary>
-        /// Gets the number of uses of the "coming up" feature manually. None exists yet, it currently always does it automatically, but this is here for when it does exist.
+        /// Gets the number of uses of the "coming up" feature manually. Never used in terminal, but can be used in a GUI version.
         /// </summary>
         public int ComingUpUses { get; init; }
 

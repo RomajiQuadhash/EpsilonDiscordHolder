@@ -34,15 +34,20 @@ namespace DiscordHolder
         string Cohort,
         int ScenariosPlayed,
         int AttemptNumber,                    // What attempt is it at this scenario, across all time
-        DateTimeOffset BotStartedAt,
-        DateTimeOffset FactsReceivedAt,
+        DateTimeOffset BotStartedAt,          // Or when the program started, when they opened it. Just here it's a bot
+        DateTimeOffset FactsReceivedAt,       // When this session ends
         DateTimeOffset? SurveyAnsweredAt,
         LogRecord Facts,
         SurveyResult? Survey)
     {
-        public const int CurrentReportVersion = 1; //Not necessarilly the same as Facts Version or Survey version. This is for all the things in SessionReport itself.
+        public const int CurrentReportVersion = 2; //Not necessarilly the same as Facts Version or Survey version. This is for all the things in SessionReport itself.
+        public const string ThisPlayerSource = "discord";
 #pragma warning disable CA1822 // Mark members as static (Used for Serializing)
         public int ReportVersion => CurrentReportVersion;
+        /// <summary>
+        /// Where the player information came from. Here, always discord
+        /// </summary>
+        public string PlayerSource => ThisPlayerSource;
 #pragma warning restore CA1822 // Mark members as static
         public string ToJson() => JsonSerializer.Serialize(this, JsonOptions);
 
