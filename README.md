@@ -178,7 +178,7 @@ dotnet run --project DiscordHolder -- --post ..\EpsilonCombatEngine\scenario\Dif
 Then post it, to the channel with that name in the bot's server:
 
 ```
-dotnet run --project DiscordHolder -- --post ..\EpsilonCombatEngine\scenario\Difficulty.md --channel difficulty
+dotnet run --project DiscordHolder -- --post ..\EpsilonCombatEngine\scenario\Difficulty-players.md --channel difficulty --replace
 ```
 
 The players' instructions are `posts/how-to-play.md` in this repository, and they go in the channel `how-to-play`. After changing them, post the new copy in place of the old:
